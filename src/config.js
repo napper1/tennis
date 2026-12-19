@@ -14,7 +14,8 @@ export const CONFIG = {
 
   ball: {
     radius: 0.05,
-    visualRadius: 0.13,
+    // Drawn larger than real so it reads on a phone screen; physics use `radius`.
+    visualRadius: 0.18,
     gravity: 9.81,
     drag: 0.008,
     topspinDown: 7.0,
@@ -102,6 +103,13 @@ export const CONFIG = {
     easy: { reaction: 0.34, speed: 0.78, aimError: 1.3, timingSd: 0.075, variety: 0.2, openCourt: 0.15, serveError: 0.9 },
     normal: { reaction: 0.22, speed: 0.9, aimError: 1.2, timingSd: 0.05, variety: 0.45, openCourt: 0.4, serveError: 0.75 },
     hard: { reaction: 0.13, speed: 1.0, aimError: 0.8, timingSd: 0.03, variety: 0.75, openCourt: 0.7, serveError: 0.45 },
+  },
+  // On-court aids for reading the AI's shots. contactHeight is the comfortable hitting height (m).
+  assist: {
+    contactHeight: 1.0,
+    easy: { landing: true, contact: true },
+    normal: { landing: true, contact: false },
+    hard: { landing: false, contact: false },
   },
   // Scripted "competent" human stand-in used by tests and the simulation.
   competent: { reaction: 0.2, speed: 1.0, aimError: 1.2, timingSd: 0.05, variety: 0.4, openCourt: 0.4, serveError: 0.75 },

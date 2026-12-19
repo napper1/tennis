@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { CONFIG } from '../../src/config.js';
-import { createBall, stepBall, predictLanding, solveShot, simulate } from '../../src/physics.js';
+import { createBall, stepBall, predictLanding, predictBallPath, solveShot, simulate } from '../../src/physics.js';
 import { isInCourt, isInServiceBox, serveLayout } from '../../src/court.js';
 
 const launch = (overrides) => ({ ...createBall(), x: 0, y: 1, z: 11, ...overrides });
@@ -105,5 +105,32 @@ describe('physics', () => {
     expect(isInServiceBox(-2, -6.6, 1, -1, c)).toBe(false);
     expect(isInServiceBox(-2, -6.42, 1, -1, c, 0.05)).toBe(true);
     expect(serveLayout(1, true).boxSign).toBe(1);
+  });
+});
+
+describe('predictBallPath', () => {
+  const height = CONFIG.assist.contactHeight;
+
+  it('lands where the ball first bounces and finds the hitting spot on the way down', () => {
+    const ball = launch({ z: -11, vy: 7, vz: 16, spin: 1 });
+    const { landing, contact } = predictBallPath(ball, CONFIG, height);
+    const bounce = firstBounce(ball).event;
+    expect(landing.x).toBeCloseTo(bounce.x, 6);
+    expect(landing.z).toBeCloseTo(bounce.z, 6);
+    expect(contact.z).toBeGreaterThan(landing.z);
+    expect(contact.y).toBeLessThanOrEqual(height);
+    expect(contact.y).toBeGreaterThan(height - 0.2);
+  });
+
+  it('uses the apex when the bounce never reaches hitting height', () => {
+    const ball = launch({ z: -11, vy: 7, vz: 16, spin: 1 });
+    const { contact } = predictBallPath(ball, CONFIG, 10);
+    const { apex } = bounceThenApex(ball);
+    expect(contact.y).toBeCloseTo(apex, 1);
+  });
+
+  it('returns nothing for a ball that hits the net', () => {
+    const ball = launch({ z: -1, y: 0.5, vy: 0, vz: 10 });
+    expect(predictBallPath(ball, CONFIG, height)).toEqual({ landing: null, contact: null });
   });
 });

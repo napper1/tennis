@@ -38,6 +38,29 @@ export class Shadows {
   }
 }
 
+// A solid, crisp-edged disc under the ball so its landing spot is easy to read at any height.
+export class BallShadow {
+  constructor(scene, ballRadius) {
+    this.baseSize = ballRadius * 3.5;
+    const geometry = new THREE.CircleGeometry(0.5, 24).rotateX(-Math.PI / 2);
+    this.material = new THREE.MeshBasicMaterial({ color: 0x10161c, transparent: true, depthWrite: false });
+    this.mesh = new THREE.Mesh(geometry, this.material);
+    this.mesh.renderOrder = 2;
+    scene.add(this.mesh);
+  }
+
+  // Shrinks and fades a little with height but never disappears.
+  set(x, height, z, visible) {
+    this.mesh.visible = visible;
+    const lift = Math.min(1, height / 6);
+    const size = this.baseSize * (1 - 0.4 * lift);
+    // Stretched along z so it still reads as a round blob from the low camera.
+    this.mesh.scale.set(size, 1, size * 1.5);
+    this.mesh.position.set(x, 0.02, z);
+    this.material.opacity = 0.85 - 0.3 * lift;
+  }
+}
+
 export class Particles {
   constructor(scene, max = 80) {
     this.max = max;
