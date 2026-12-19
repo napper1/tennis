@@ -70,7 +70,7 @@ export class View {
     this.ball.position.set(bx, by, bz);
     this.ball.visible = game.phase !== 'idle';
     this.ballShadow.set(bx, by, bz, game.phase !== 'idle');
-    this.aids.update(game, bx, by, bz, dt);
+    this.aids.update(game, dt);
 
     const ctx = this.animContext;
     Object.assign(ctx, { ballX: bx, phase: game.phase, time: this.time, dt });

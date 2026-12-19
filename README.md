@@ -28,7 +28,7 @@ To try it on a phone, open the "Network" URL that `npm run dev` prints, with the
 
 ### Reading the ball
 
-- **Shadow and drop line:** the ball casts a solid shadow, and a thin line joins the ball to it so you can judge its height (all difficulties).
+- **Shadow:** the ball casts a solid, dark shadow so you can track it in the air (all difficulties).
 - **Landing ring:** when the AI hits, an orange ring marks where the ball will bounce (Easy and Normal).
 - **Hitting spot:** a lime disc marks where the ball will be at about waist height after the bounce, the place to be to hit it (Easy only).
 
