@@ -16,7 +16,7 @@
     "three": "0.187.0"
   },
   "devDependencies": {
-    "@playwright/test": "1.41.2",
+    "@playwright/test": "1.66.1",
     "vite": "8.4.4",
     "vitest": "5.1.2"
   }

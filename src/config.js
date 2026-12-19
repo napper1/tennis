@@ -14,7 +14,7 @@ export const CONFIG = {
 
   ball: {
     radius: 0.05,
-    visualRadius: 0.11,
+    visualRadius: 0.13,
     gravity: 9.81,
     drag: 0.008,
     topspinDown: 7.0,
@@ -42,7 +42,7 @@ export const CONFIG = {
     maxHitHeight: 2.6,
     netGap: 0.6,
     maxX: 7.5,
-    maxDepth: 17,
+    maxDepth: 15.5,
   },
 
   timing: {

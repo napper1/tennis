@@ -174,12 +174,13 @@ export class Game {
       this.emit({ type: 'toss', side });
       return;
     }
+    const serving = this.phase === 'toss' && side === this.score.server;
     p.swingTime = 0;
-    p.swingType = swing.type;
+    p.swingType = serving ? 'serve' : swing.type;
     p.swingCount++;
     p.cooldown = this.cfg.player.swingRecovery;
     p.charge = 0;
-    if (this.phase === 'toss' && side === this.score.server) return this.hitServe(p, side, resolved);
+    if (serving) return this.hitServe(p, side, resolved);
     if (this.phase === 'rally') return this.hitRally(p, side, resolved);
   }
 
@@ -361,7 +362,11 @@ export class Game {
       difficulty: this.difficulty,
       time: round(this.time),
       score: { ...this.score, points: [...this.score.points], games: [...this.score.games] },
-      ball: { x: round(this.ball.x), y: round(this.ball.y), z: round(this.ball.z) },
+      ball: {
+        x: round(this.ball.x), y: round(this.ball.y), z: round(this.ball.z),
+        vx: round(this.ball.vx), vy: round(this.ball.vy), vz: round(this.ball.vz),
+      },
+      tossTime: round(this.tossTime || 0),
       players: this.players.map((p) => ({
         x: round(p.x), z: round(p.z), charge: round(p.charge), swingCount: p.swingCount, hitCount: p.hitCount, pose: p.pose,
       })),
