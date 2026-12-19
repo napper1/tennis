@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { buildEnvironment } from './scene.js';
 import { createCamera, resizeCamera, updateCamera } from './camera.js';
 import { createCharacter, animateCharacter } from './characters.js';
-import { Shadows, Particles, createChargeRing, createBounceMarker, MARKER_LIFE } from './effects.js';
+import { Shadows, BallShadow, Particles, createChargeRing, createBounceMarker, MARKER_LIFE } from './effects.js';
 import { sideDir } from '../court.js';
 
 const { lerp } = THREE.MathUtils;
@@ -27,7 +27,8 @@ export class View {
       new THREE.MeshLambertMaterial({ color: '#e4ff3a', emissive: '#4a5500' }),
     );
     this.scene.add(this.ball);
-    this.shadows = new Shadows(this.scene, 3);
+    this.shadows = new Shadows(this.scene, 2);
+    this.ballShadow = new BallShadow(this.scene);
     this.particles = new Particles(this.scene);
     this.chargeRing = createChargeRing(this.scene);
     this.marker = createBounceMarker(this.scene);
@@ -66,7 +67,7 @@ export class View {
     const bz = lerp(pb.z, b.z, alpha);
     this.ball.position.set(bx, by, bz);
     this.ball.visible = game.phase !== 'idle';
-    this.shadows.set(2, bx, bz, game.phase === 'idle' ? 0 : 0.34 / (1 + by * 0.25));
+    this.ballShadow.set(bx, by, bz, game.phase !== 'idle');
 
     const ctx = this.animContext;
     Object.assign(ctx, { ballX: bx, phase: game.phase, time: this.time, dt });
