@@ -1,0 +1,215 @@
+import { describe, it, expect } from 'vitest';
+import { Game } from '../../src/game.js';
+import { CONFIG } from '../../src/config.js';
+import { createBall, solveShot } from '../../src/physics.js';
+import { idleCommand } from '../../src/ai.js';
+import { createRng } from '../../src/rng.js';
+import { createPlayer, contactInfo, computeShot, tossApexTime } from '../../src/player.js';
+
+function stepUntil(game, predicate, maxSteps = 120 * 20) {
+  for (let i = 0; i < maxSteps; i++) {
+    if (predicate()) return true;
+    game.step();
+  }
+  return predicate();
+}
+
+// Human (near side) serves a fixed, perfectly timed serve into the deuce box.
+function serveFixed(game, targetX = -2.2) {
+  game.setInput({ swing: 'flat' });
+  game.step();
+  stepUntil(game, () => game.tossTime >= tossApexTime(CONFIG));
+  game.setInput({ swing: { type: 'flat', aim: { targetX, errorSd: 0 } } });
+  game.step();
+}
+
+// Sends the ball from its current spot to a target as if `side` hit it.
+function launchTo(game, side, target, isServe = false) {
+  const v = solveShot(game.ball, target, 20, 0, 0, CONFIG);
+  game.launch({ ...v, spin: 0, curve: 0 }, side, isServe);
+}
+
+function countReturns(difficulty, serves) {
+  let returns = 0;
+  for (let seed = 1; seed <= serves; seed++) {
+    const game = new Game({ seed, difficulty });
+    game.startMatch();
+    serveFixed(game);
+    stepUntil(game, () => game.phase !== 'rally' || (game.rally.lastHitter === 1 && game.rally.bounces === 1));
+    if (game.rally.lastHitter === 1 && game.rally.bounces === 1) returns++;
+  }
+  return returns;
+}
+
+describe('AI', () => {
+  it('returns a fixed serve most of the time on Normal and less often on Easy', () => {
+    const normal = countReturns('normal', 30);
+    const easy = countReturns('easy', 30);
+    expect(normal).toBeGreaterThanOrEqual(20);
+    expect(easy).toBeLessThan(normal);
+  });
+
+  it('is deterministic for a given seed', () => {
+    const run = () => {
+      const game = new Game({ seed: 7, autoplay: true });
+      game.startMatch();
+      for (let i = 0; i < 120 * 30; i++) game.step();
+      return JSON.stringify(game.getState());
+    };
+    expect(run()).toBe(run());
+  });
+});
+
+describe('match flow', () => {
+  it('a serve that lands in the box starts a rally', () => {
+    const game = new Game({ seed: 3 });
+    game.startMatch();
+    serveFixed(game);
+    expect(game.phase).toBe('rally');
+    expect(game.rally.isServe).toBe(true);
+    stepUntil(game, () => game.rally.bounces === 1 || game.phase !== 'rally');
+    expect(game.rally.bounces).toBe(1);
+    expect(game.score.points).toEqual([0, 0]);
+  });
+
+  it('gives a second serve after a fault and the point to the receiver after a double fault', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    launchTo(game, 0, { x: 2, z: -5 }, true);
+    stepUntil(game, () => game.phase !== 'rally');
+    expect(game.phase).toBe('faultPause');
+    expect(game.faults).toBe(1);
+    stepUntil(game, () => game.phase === 'serve');
+    expect(game.faults).toBe(1);
+    launchTo(game, 0, { x: -2, z: -8 }, true);
+    stepUntil(game, () => game.phase !== 'rally');
+    expect(game.score.points).toEqual([0, 1]);
+    expect(game.stats.doubleFaults).toBe(1);
+  });
+
+  it('a serve into the net is a fault', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    Object.assign(game.ball, { y: 0.4 });
+    game.launch({ vx: 0, vy: 0, vz: -25, spin: 0, curve: 0 }, 0, true);
+    stepUntil(game, () => game.phase !== 'rally');
+    expect(game.phase).toBe('faultPause');
+  });
+
+  it('a rally ball that lands out loses the point for the hitter', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    Object.assign(game.ball, { x: 0, y: 1, z: 8 });
+    launchTo(game, 0, { x: 5.5, z: -8 });
+    stepUntil(game, () => game.phase !== 'rally');
+    expect(game.score.points).toEqual([0, 1]);
+  });
+
+  it('a rally ball into the net loses the point for the hitter', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    Object.assign(game.ball, { x: 0, y: 0.4, z: 4 });
+    game.launch({ vx: 0, vy: 0, vz: -20, spin: 0, curve: 0 }, 0, false);
+    stepUntil(game, () => game.phase !== 'rally');
+    expect(game.stats.netFaults).toBe(1);
+    expect(game.score.points).toEqual([0, 1]);
+  });
+
+  it('a second bounce wins the point for the hitter', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    game.players[1].x = 6;
+    game.setController(1, { update: idleCommand, reset() {} });
+    Object.assign(game.ball, { x: 0, y: 1, z: 8 });
+    launchTo(game, 0, { x: -3, z: -9 });
+    stepUntil(game, () => game.phase !== 'rally');
+    expect(game.score.points).toEqual([1, 0]);
+    expect(game.stats.log[0].reason).toBe('winner');
+  });
+
+  it('forcePoint finishes a match and reaches matchOver', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    for (let i = 0; i < 12; i++) game.forcePoint(0);
+    expect(game.score.winner).toBe(0);
+    expect(game.phase).toBe('matchOver');
+  });
+
+  it('serves alternate between players each game', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    expect(game.score.server).toBe(0);
+    for (let i = 0; i < 4; i++) game.forcePoint(1);
+    expect(game.score.server).toBe(1);
+    expect(game.players[1].z).toBeLessThan(-CONFIG.court.halfLength);
+  });
+
+  it('charged shots fly faster than plain ones', () => {
+    const player = { ...createPlayer(0), x: -0.7, z: 10 };
+    const ball = { ...createBall(), x: 0, y: 1, z: 10 };
+    const contact = contactInfo(player, ball);
+    const speeds = [0, 1].map((power) => {
+      const shot = computeShot(player, ball, { type: 'flat', power }, contact, 'perfect', CONFIG, createRng(2), { targetX: 0, errorSd: 0 });
+      return Math.hypot(shot.vx, shot.vz);
+    });
+    expect(speeds[1]).toBeGreaterThan(speeds[0] * 1.2);
+  });
+});
+
+describe('review fixes', () => {
+  it('forcePoint during the end-of-point pause still awards the point', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    game.endPoint(0, 'winner');
+    expect(game.phase).toBe('pointOver');
+    game.forcePoint(1);
+    expect(game.score.points).toEqual([1, 1]);
+  });
+
+  it('a ball rolling after a good bounce ends the point for the hitter', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    game.setController(1, { update: idleCommand, reset() {} });
+    game.players[1].x = 6;
+    Object.assign(game.ball, { x: 0, y: 0.06, z: -5 });
+    game.launch({ vx: 0, vy: -0.5, vz: -3, spin: 0, curve: 0 }, 0, false);
+    stepUntil(game, () => game.phase !== 'rally', 600);
+    expect(game.score.points).toEqual([1, 0]);
+  });
+});
+
+describe('server movement', () => {
+  it('slides only sideways, stays inside the serving zone, and freezes once the ball is tossed', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    const server = game.players[0];
+    const startZ = server.z;
+    const { zoneInner, zoneOuter } = CONFIG.serve;
+
+    game.setInput({ moveX: 1, moveY: -1 });
+    stepUntil(game, () => false, 240);
+    expect(server.z).toBe(startZ);
+    expect(server.x).toBeCloseTo(zoneOuter, 5);
+
+    game.setInput({ moveX: -1, moveY: 0 });
+    stepUntil(game, () => false, 240);
+    expect(server.x).toBeCloseTo(zoneInner, 5);
+    expect(game.ball.x).toBeCloseTo(server.x + 0.25, 5);
+
+    game.setInput({ swing: 'flat', moveX: 1 });
+    game.step();
+    expect(game.phase).toBe('toss');
+    const tossX = server.x;
+    stepUntil(game, () => false, 30);
+    expect(server.x).toBeCloseTo(tossX, 2);
+  });
+
+  it('keeps the server on the ad-court side for odd points', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    game.forcePoint(0);
+    game.setInput({ moveX: 1 });
+    stepUntil(game, () => false, 240);
+    expect(game.players[0].x).toBeCloseTo(-CONFIG.serve.zoneInner, 5);
+  });
+});

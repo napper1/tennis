@@ -1,0 +1,23 @@
+{
+  "name": "rally-tennis",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "sim": "node scripts/sim.js",
+    "screenshots": "playwright test tests/e2e/screenshots.spec.js"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  }
+}

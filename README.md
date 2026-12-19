@@ -1,0 +1,98 @@
+# Rally Pop
+
+A small arcade tennis game for mobile browsers, built with three.js. You play Zip (near side) against Bolt (AI) in a first-to-3-games match. All characters, art and sounds are original and generated in code.
+
+## Run
+
+```bash
+npm install
+npm run dev        # http://localhost:5173 (also on your LAN, for testing on a phone)
+npm run build      # static build in dist/, works from any folder (relative base)
+npm run preview    # serve the build locally
+```
+
+To try it on a phone, open the "Network" URL that `npm run dev` prints, with the phone on the same Wi-Fi, and hold the phone in landscape.
+
+## Controls
+
+| Action | Touch | Desktop |
+|---|---|---|
+| Move | Drag on the left half (analog joystick) | WASD / arrow keys |
+| Flat shot | Tap the right half | Click, or J |
+| Topspin | Swipe up on the right half | Q |
+| Slice | Swipe down on the right half | E |
+| Power shot | Hold the right half, release (ring fills) | Hold Space, release |
+| Aim | Your position relative to the ball, plus horizontal swipe | Holding A/D while swinging |
+| Serve | Slide left/right along the baseline (between the centre mark and the sideline), tap to toss, tap again near the top | Same |
+| Pause | Pause button (top right) | Esc or P |
+
+## Test
+
+```bash
+npm test                 # Vitest unit tests: scoring, physics, court rules, AI and match flow
+npm run test:e2e         # Playwright e2e (mobile landscape profile with touch), perf check, screenshots
+npm run sim -- 800 --write   # headless AI-vs-AI simulation, writes docs/sim-report.md
+```
+
+The e2e tests start their own Vite server on port 5199. They use your installed **Google Chrome** (`channel: 'chrome'`), because Playwright's downloaded Chromium build can crash on recent macOS. To use Playwright's bundled Chromium instead, run `npx playwright install chromium` and then `PW_CHANNEL= npm run test:e2e`. Chrome is launched with SwiftShader flags (`--use-angle=swiftshader --enable-unsafe-swiftshader`) so WebGL works headless on machines with no GPU.
+
+Outputs:
+
+- `docs/sim-report.md`: rally length, ace, double-fault and net-fault rates, and AI win rates by difficulty.
+- `docs/perf-report.md`: average frame time, draw calls and triangles.
+- `docs/screenshots/`: title, rally, pause and match-over screens at 844x390, and the portrait rotate prompt at 390x844.
+
+## Tuning
+
+Every gameplay constant is in [`src/config.js`](src/config.js):
+
+- `ball`: gravity, drag, spin forces (`topspinDown`, `sliceLift`, `curveAccel`), bounce (`restitution`, `topspinKick`, `sliceBounce`, the `friction*` values).
+- `player`: speed, acceleration, reach, swing recovery, charge time.
+- `timing`: perfect windows, speed bonus or penalty, Early/Late drift, aim error, slow-motion.
+- `shots`: speed, spin and target depth for flat, topspin and slice, charge bonus, aim gains.
+- `serve`: toss, serve speeds and target area.
+- `difficulty.easy|normal|hard`: AI reaction delay, speed (fraction of the player's), aim error, timing spread, shot variety and how often it aims at the open court.
+- `competent`: the scripted "competent player" used by tests and the simulation.
+
+After changing values, run `npm run sim -- 800` to check rally length and win rates, then `npm test`.
+
+## Debug hook (dev builds only)
+
+`window.__game` exists only under `npm run dev`:
+
+| Function | Purpose |
+|---|---|
+| `getState()` | Plain snapshot of phase, score, ball, players, rally and stats |
+| `step(n)` | Advance n fixed steps (1/120 s each); returns the state |
+| `setSeed(n)` | Reseed the game's RNG |
+| `setInput(partial)` | e.g. `{ moveX: 1 }`, `{ charging: true }`, `{ swing: 'topspin' }` or `{ swing: { type: 'flat', dx: 0.5 } }` |
+| `forcePoint(winner)` | Award a point to 0 (Zip) or 1 (Bolt) |
+| `setDifficulty(level)` | `'easy'`, `'normal'` or `'hard'` |
+| `setTimeScale(x)` | 0 freezes real-time play (use `step`); 2 doubles the speed |
+| `setAutoplay(bool)` | Let the AI play the near side too |
+| `getRenderStats()`, `getPerf()` | Draw calls and triangles; average frame time since the last call |
+| `start()` | Start a match (same as pressing Play) |
+
+## Layout
+
+```
+src/
+  main.js       bootstrap, render loop, debug hook
+  config.js     all tunable constants
+  game.js       state machine, fixed-step loop, match flow
+  scoring.js    pure tennis scoring
+  physics.js    ball integrator, landing prediction, shot solver
+  court.js      court geometry and in/out helpers
+  player.js     player movement, contact rating, shot generation
+  ai.js         AI controller
+  input.js      touch, mouse and keyboard to one input state
+  ui.js         HUD, screens, orientation, settings
+  audio.js      Web Audio synth
+  rng.js        seeded RNG
+  render/       scene, camera, characters, effects, view
+tests/unit, tests/e2e, scripts/sim.js
+```
+
+Game logic (`game.js`, `physics.js`, `scoring.js`, `ai.js`, `player.js`, `court.js`) never imports three.js or touches the DOM, so it runs headless in Node for tests and the simulation.
+
+Design choices are listed in [docs/decisions.md](docs/decisions.md).

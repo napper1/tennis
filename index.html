@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#14284b" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <link rel="icon" href="data:," />
+    <title>Rally Pop</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+
+    <div id="hud" class="hidden">
+      <div id="scoreboard">
+        <div class="row near"><span class="dot"></span><span class="name">Zip</span><span class="games" id="games-near">0</span><span class="points" id="points-near">0</span></div>
+        <div class="row far"><span class="dot"></span><span class="name">Bolt</span><span class="games" id="games-far">0</span><span class="points" id="points-far">0</span></div>
+      </div>
+      <div id="call"></div>
+      <button id="pause-btn" class="icon-btn" aria-label="Pause">&#10074;&#10074;</button>
+      <button id="mute-btn" class="icon-btn" aria-label="Mute">&#9835;</button>
+      <div id="rating"></div>
+      <div id="hint"></div>
+    </div>
+
+    <div id="joystick" class="hidden"><div id="joystick-knob"></div></div>
+
+    <section id="title-screen" class="screen">
+      <div class="panel">
+        <h1 class="logo">Rally<span>Pop</span></h1>
+        <p class="tagline">Zip vs Bolt &middot; first to 3 games</p>
+        <div class="difficulty" role="radiogroup" aria-label="Difficulty">
+          <button data-level="easy">Easy</button>
+          <button data-level="normal">Normal</button>
+          <button data-level="hard">Hard</button>
+        </div>
+        <button id="start-btn" class="big-btn">Play</button>
+        <button id="title-mute-btn" class="small-btn">Sound: On</button>
+        <p class="help"><b>Left thumb</b> drag to move &middot; <b>Right thumb</b> tap = flat, swipe up = topspin, swipe down = slice, hold &amp; release = power</p>
+        <p class="help desktop-help">Keys: WASD / arrows move &middot; click or J flat &middot; Q topspin &middot; E slice &middot; hold Space power</p>
+      </div>
+    </section>
+
+    <section id="pause-screen" class="screen hidden">
+      <div class="panel">
+        <h2>Paused</h2>
+        <button id="resume-btn" class="big-btn">Resume</button>
+        <button id="restart-btn" class="small-btn">Restart</button>
+        <button id="quit-btn" class="small-btn">Quit</button>
+      </div>
+    </section>
+
+    <section id="over-screen" class="screen hidden">
+      <div class="panel">
+        <h2 id="over-title">You win!</h2>
+        <p id="over-score" class="tagline"></p>
+        <button id="again-btn" class="big-btn">Play again</button>
+        <button id="menu-btn" class="small-btn">Menu</button>
+      </div>
+    </section>
+
+    <section id="rotate-screen" class="screen hidden">
+      <div class="panel">
+        <div class="phone-icon"></div>
+        <h2>Rotate your device</h2>
+        <p class="tagline">Rally Pop plays in landscape.</p>
+      </div>
+    </section>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
