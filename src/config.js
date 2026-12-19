@@ -38,6 +38,11 @@ export const CONFIG = {
     // A swing plants the feet for a moment.
     swingSpeedFactor: 0.45,
     swingSlowTime: 0.18,
+    // A swing at a ball beyond `reach` but within `diveReach` is a dive: a weak return, then time on the ground.
+    diveReach: 3.0,
+    diveMaxHeight: 1.4,
+    diveRecovery: 0.75,
+    diveFriction: 9,
     chargeSpeedFactor: 0.4,
     chargeTime: 0.9,
     swingRecovery: 0.25,
@@ -56,6 +61,7 @@ export const CONFIG = {
     perfectWindowCharged: 0.025,
     perfectSpeed: 1.1,
     offSpeed: 0.85,
+    diveSpeed: 0.85,
     offDrift: 1.4,
     baseAimError: 0.3,
     offAimError: 0.6,

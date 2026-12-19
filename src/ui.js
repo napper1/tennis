@@ -2,7 +2,7 @@
 import { pointLabels } from './scoring.js';
 
 const STORAGE = { difficulty: 'rallypop.difficulty', muted: 'rallypop.muted' };
-const RATING_TEXT = { perfect: 'Nice!', early: 'Early', late: 'Late', miss: 'Miss' };
+const RATING_TEXT = { perfect: 'Nice!', early: 'Early', late: 'Late', dive: 'Dive!', miss: 'Miss' };
 const RATING_DURATION = 0.7;
 const REASON_TEXT = { out: 'Out', net: 'Net', ace: 'Ace!', 'double-fault': 'Double fault', winner: '', forced: '' };
 

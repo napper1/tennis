@@ -5,7 +5,7 @@ import { createBall, cloneBall, stepBall } from './physics.js';
 import { isInCourt, isInServiceBox, serveLayout, sideDir } from './court.js';
 import { newScore, awardPoint, isDeuceCourt } from './scoring.js';
 import {
-  createPlayer, placePlayer, movePlayer, contactInfo, rateContact, computeShot, computeServe, tossApexTime,
+  createPlayer, placePlayer, movePlayer, contactInfo, rateContact, canDive, startDive, computeShot, computeServe, tossApexTime,
 } from './player.js';
 import { AIController } from './ai.js';
 import { clamp } from './utils.js';
@@ -100,6 +100,7 @@ export class Game {
       p.charge = 0;
       p.charging = false;
       p.cooldown = 0;
+      p.diveTime = 99;
     }
     this.controllers.forEach((c) => c?.reset());
     this.rally = { lastHitter: -1, bounces: 0, isServe: false, shots: 0, hitId: 0, hitTime: 0 };
@@ -176,6 +177,7 @@ export class Game {
     else movePlayer(p, command.moveX, command.moveZ, speedScale, dt, this.cfg);
     p.cooldown -= dt;
     p.swingTime += dt;
+    p.diveTime += dt;
     p.poseTime += dt;
     if (command.swing && p.cooldown <= 0) this.handleSwing(p, side, command.swing);
   }
@@ -234,7 +236,11 @@ export class Game {
     const contact = contactInfo(p, this.ball);
     const ballIsMine = this.rally.lastHitter !== side && Math.sign(this.ball.z) === sideDir(side);
     const legal = ballIsMine && !(this.rally.isServe && this.rally.bounces === 0);
-    const rating = legal ? rateContact(contact, swing.power, this.cfg, swing.lead) : 'miss';
+    let rating = legal ? rateContact(contact, swing.power, this.cfg, swing.lead) : 'miss';
+    if (legal && rating === 'miss' && canDive(contact, this.cfg)) {
+      rating = 'dive';
+      startDive(p, contact, this.cfg);
+    }
     if (rating === 'miss') {
       if (ballIsMine && contact.dist < 5) this.emitRating(side, 'miss');
       return;

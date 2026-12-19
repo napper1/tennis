@@ -16,6 +16,9 @@ export function createPlayer(side) {
     swingTime: 99,
     swingType: 'flat',
     swingCount: 0,
+    diveTime: 99,
+    diveX: 0,
+    diveZ: 0,
     hitCount: 0,
     pose: 'idle',
     poseTime: 0,
@@ -38,9 +41,12 @@ export function movePlayer(player, moveX, moveZ, speedScale, dt, cfg) {
   const P = cfg.player;
   const [mx, mz] = clampLength(moveX, moveZ);
   const swingFactor = player.swingTime < P.swingSlowTime ? P.swingSpeedFactor : 1;
-  const maxSpeed = P.maxSpeed * speedScale * (player.charging ? P.chargeSpeedFactor : 1) * swingFactor;
+  // A diving player ignores the stick and slides to a stop.
+  const diving = isDiving(player, cfg);
+  const maxSpeed = diving ? 0 : P.maxSpeed * speedScale * (player.charging ? P.chargeSpeedFactor : 1) * swingFactor;
   // Stopping is quicker than starting, so the player doesn't slide past the spot.
-  const blend = Math.min(1, (mx === 0 && mz === 0 ? P.brake : P.accel) * dt);
+  const rate = diving ? P.diveFriction : mx === 0 && mz === 0 ? P.brake : P.accel;
+  const blend = Math.min(1, rate * dt);
   player.vx += (mx * maxSpeed - player.vx) * blend;
   player.vz += (mz * maxSpeed - player.vz) * blend;
   player.x = clamp(player.x + player.vx * dt, -P.maxX, P.maxX);
@@ -48,15 +54,43 @@ export function movePlayer(player, moveX, moveZ, speedScale, dt, cfg) {
   player.z = dir * clamp((player.z + player.vz * dt) * dir, P.netGap, P.maxDepth);
 }
 
+export function isDiving(player, cfg) {
+  return player.diveTime < cfg.player.diveRecovery;
+}
+
+// True when a swing can only reach the ball with a dive: it is passing beyond normal reach, low enough and close enough.
+export function canDive(contact, cfg) {
+  const P = cfg.player;
+  const outOfReach = contact.dist > P.reach && contact.passDist > P.reach;
+  return outOfReach && contact.dist <= P.diveReach && contact.height >= P.minHitHeight && contact.height <= P.diveMaxHeight;
+}
+
+// Throws the player at the ball, fast enough to slide to a stop beside it, and keeps them down for the recovery time.
+export function startDive(player, contact, cfg) {
+  const P = cfg.player;
+  const speed = (contact.dist - P.idealDistance) * P.diveFriction;
+  player.diveTime = 0;
+  player.diveX = contact.offsetX / contact.dist;
+  player.diveZ = contact.offsetZ / contact.dist;
+  player.vx = player.diveX * speed;
+  player.vz = player.diveZ * speed;
+  player.cooldown = P.diveRecovery;
+}
+
 // Geometry of the ball relative to the player. tca > 0: ball still coming (early), < 0: passed (late).
 export function contactInfo(player, ball) {
   const dx = ball.x - player.x;
   const dz = ball.z - player.z;
   const speedSq = ball.vx * ball.vx + ball.vz * ball.vz;
+  const dist = Math.hypot(dx, dz);
+  const tca = speedSq > 1e-6 ? -(dx * ball.vx + dz * ball.vz) / speedSq : 0;
   return {
-    dist: Math.hypot(dx, dz),
-    tca: speedSq > 1e-6 ? -(dx * ball.vx + dz * ball.vz) / speedSq : 0,
+    dist,
+    tca,
+    // How close the ball gets if the player stays put.
+    passDist: Math.sqrt(Math.max(0, dist * dist - tca * tca * speedSq)),
     offsetX: dx,
+    offsetZ: dz,
     height: ball.y,
   };
 }
@@ -98,8 +132,10 @@ export function computeShot(player, ball, swing, contact, rating, cfg, rng, aim 
     power,
     T,
   );
-  let targetX = aim.targetX ?? contact.offsetX * S.aimGain + (swing.dx || 0) * S.swipeGain;
-  if (rating !== 'perfect') {
+  // A dive can't be placed by positioning: it goes back down the middle unless swiped.
+  const positionalAim = rating === 'dive' ? 0 : contact.offsetX * S.aimGain;
+  let targetX = aim.targetX ?? positionalAim + (swing.dx || 0) * S.swipeGain;
+  if (rating === 'early' || rating === 'late') {
     const leftSign = -sideDir(player.side);
     targetX += (rating === 'early' ? leftSign : -leftSign) * T.offDrift;
   }
@@ -140,5 +176,6 @@ export function computeServe(player, ball, swing, rating, boxSign, cfg, rng, aim
 // Perfect contact is faster and tighter; Early/Late is slower and looser, more so when charged.
 function applyRating(speed, errorSd, rating, power, T) {
   if (rating === 'perfect') return { speed: speed * T.perfectSpeed, errorSd: errorSd * 0.5 };
+  if (rating === 'dive') return { speed: speed * T.diveSpeed, errorSd: errorSd + T.offAimError };
   return { speed: speed * T.offSpeed, errorSd: (errorSd + T.offAimError) * (1 + power * 0.6) };
 }
