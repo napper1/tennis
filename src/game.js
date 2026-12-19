@@ -263,6 +263,9 @@ export class Game {
       }
       return;
     }
+    // A ball that bounced in and is now rolling will never bounce again: treat it as the second bounce.
+    const rolling = this.ball.vy === 0 && this.ball.y <= this.cfg.ball.radius;
+    if (this.phase === 'rally' && this.rally.bounces >= 1 && rolling) return this.endPoint(this.rally.lastHitter, 'winner');
     if (!event) return;
     this.emit({ ...event, phase: this.phase });
     if (this.phase !== 'rally') return;
@@ -334,8 +337,13 @@ export class Game {
   }
 
   forcePoint(winner) {
+    // Finish a point that is already over before awarding the forced one.
+    if (this.phase === 'pointOver') {
+      this.phaseTimer = 0;
+      this.updatePhaseTimers(0);
+    }
     if (!this.inMatch) return;
-    if (this.phase !== 'pointOver') this.endPoint(winner, 'forced');
+    this.endPoint(winner, 'forced');
     this.phaseTimer = 0;
     this.updatePhaseTimers(0);
   }

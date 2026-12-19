@@ -155,3 +155,25 @@ describe('match flow', () => {
     expect(speeds[1]).toBeGreaterThan(speeds[0] * 1.2);
   });
 });
+
+describe('review fixes', () => {
+  it('forcePoint during the end-of-point pause still awards the point', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    game.endPoint(0, 'winner');
+    expect(game.phase).toBe('pointOver');
+    game.forcePoint(1);
+    expect(game.score.points).toEqual([1, 1]);
+  });
+
+  it('a ball rolling after a good bounce ends the point for the hitter', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    game.setController(1, { update: idleCommand, reset() {} });
+    game.players[1].x = 6;
+    Object.assign(game.ball, { x: 0, y: 0.06, z: -5 });
+    game.launch({ vx: 0, vy: -0.5, vz: -3, spin: 0, curve: 0 }, 0, false);
+    stepUntil(game, () => game.phase !== 'rally', 600);
+    expect(game.score.points).toEqual([1, 0]);
+  });
+});
