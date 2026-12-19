@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRng } from '../rng.js';
+import { vertexColored } from './geometry.js';
 
 const COLORS = {
   court: '#3b7fc4',
