@@ -23,7 +23,7 @@ To try it on a phone, open the "Network" URL that `npm run dev` prints, with the
 | Slice | Swipe down on the right half | E |
 | Power shot | Hold the right half, release (ring fills) | Hold Space, release |
 | Aim | Your position relative to the ball, plus horizontal swipe | Holding A/D while swinging |
-| Serve | Tap to toss, tap again near the top | Same |
+| Serve | Slide left/right along the baseline (between the centre mark and the sideline), tap to toss, tap again near the top | Same |
 | Pause | Pause button (top right) | Esc or P |
 
 ## Test

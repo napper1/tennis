@@ -177,3 +177,39 @@ describe('review fixes', () => {
     expect(game.score.points).toEqual([1, 0]);
   });
 });
+
+describe('server movement', () => {
+  it('slides only sideways, stays inside the serving zone, and freezes once the ball is tossed', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    const server = game.players[0];
+    const startZ = server.z;
+    const { zoneInner, zoneOuter } = CONFIG.serve;
+
+    game.setInput({ moveX: 1, moveY: -1 });
+    stepUntil(game, () => false, 240);
+    expect(server.z).toBe(startZ);
+    expect(server.x).toBeCloseTo(zoneOuter, 5);
+
+    game.setInput({ moveX: -1, moveY: 0 });
+    stepUntil(game, () => false, 240);
+    expect(server.x).toBeCloseTo(zoneInner, 5);
+    expect(game.ball.x).toBeCloseTo(server.x + 0.25, 5);
+
+    game.setInput({ swing: 'flat', moveX: 1 });
+    game.step();
+    expect(game.phase).toBe('toss');
+    const tossX = server.x;
+    stepUntil(game, () => false, 30);
+    expect(server.x).toBeCloseTo(tossX, 2);
+  });
+
+  it('keeps the server on the ad-court side for odd points', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    game.forcePoint(0);
+    game.setInput({ moveX: 1 });
+    stepUntil(game, () => false, 240);
+    expect(game.players[0].x).toBeCloseTo(-CONFIG.serve.zoneInner, 5);
+  });
+});

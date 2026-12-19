@@ -16,7 +16,7 @@ export default defineConfig({
   },
   projects: [{ name: 'mobile-chromium', use: { browserName: 'chromium', channel: process.env.PW_CHANNEL ?? 'chrome' } }],
   webServer: {
-    command: 'npx vite --port 5199 --strictPort',
+    command: 'npx vite --port 5199 --strictPort --bypass-lock',
     url: 'http://localhost:5199',
     reuseExistingServer: true,
     timeout: 30_000,

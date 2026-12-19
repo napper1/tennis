@@ -14,3 +14,4 @@ Choices made where the spec was open, kept to the simplest reasonable reading.
 - **AI "competent player".** The stand-in human used by tests and the simulation is the same AI controller with its own parameter set (`CONFIG.competent`) at full player speed.
 - **Extra debug helpers.** Besides the required `__game` functions, there are `setAutoplay`, `getRenderStats`, `getPerf` and `start`, used by the e2e and performance checks. They exist in dev builds only.
 - **Playwright browser.** Playwright's cached Chromium crashes on this macOS version, so the e2e config uses the installed Google Chrome (`channel: 'chrome'`). Set `PW_CHANNEL=` (empty) to use Playwright's bundled Chromium instead.
+- **Serving position.** Before the toss the server can move only sideways, between just off the centre mark and the singles sideline on the correct half (`serve.zoneInner`/`zoneOuter`). Once the ball is tossed the server is frozen so it comes down where they stand.

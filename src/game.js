@@ -8,6 +8,7 @@ import {
   createPlayer, placePlayer, movePlayer, contactInfo, rateContact, computeShot, computeServe, tossApexTime,
 } from './player.js';
 import { AIController } from './ai.js';
+import { clamp } from './utils.js';
 
 export class Game {
   constructor({ seed = 1, difficulty = 'normal', config = CONFIG, autoplay = false, nearParams = null } = {}) {
@@ -167,15 +168,32 @@ export class Game {
   }
 
   updatePlayer(p, side, command, dt) {
-    const locked = this.isServing(side);
+    const serving = this.isServing(side);
     const speedScale = this.controllers[side]?.speedScale ?? 1;
     p.charging = !!command.charging && this.phase !== 'pointOver';
     if (p.charging) p.charge = Math.min(1, p.charge + dt / this.cfg.player.chargeTime);
-    movePlayer(p, locked ? 0 : command.moveX, locked ? 0 : command.moveZ, speedScale, dt, this.cfg);
+    if (serving) this.moveServer(p, command, speedScale, dt);
+    else movePlayer(p, command.moveX, command.moveZ, speedScale, dt, this.cfg);
     p.cooldown -= dt;
     p.swingTime += dt;
     p.poseTime += dt;
     if (command.swing && p.cooldown <= 0) this.handleSwing(p, side, command.swing);
+  }
+
+  // Before the toss the server can only slide along the baseline, inside their half's serving zone.
+  // Once the ball is tossed they stay put so the ball comes down where they are.
+  moveServer(p, command, speedScale, dt) {
+    if (this.phase !== 'serve') {
+      p.vx = 0;
+      p.vz = 0;
+      return;
+    }
+    movePlayer(p, command.moveX, 0, speedScale, dt, this.cfg);
+    const { zoneInner, zoneOuter } = this.cfg.serve;
+    const sign = this.serveLayout.serverXSign;
+    const x = clamp(p.x * sign, zoneInner, zoneOuter) * sign;
+    if (x !== p.x) p.vx = 0;
+    p.x = x;
   }
 
   handleSwing(p, side, swing) {

@@ -82,6 +82,9 @@ export const CONFIG = {
     xMin: 0.6,
     xMax: 3.3,
     serverX: 1.0,
+    // Before the toss the server may slide sideways between the centre mark and the singles sideline.
+    zoneInner: 0.3,
+    zoneOuter: 3.9,
     behindBaseline: 0.4,
     receiverX: 2.4,
     receiverBehind: 1.2,
