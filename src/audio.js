@@ -49,6 +49,7 @@ export class Sfx {
     const t = this.ctx.currentTime + delay;
     const src = this.ctx.createBufferSource();
     src.buffer = this.noise;
+    src.loop = true;
     const band = this.ctx.createBiquadFilter();
     band.type = 'bandpass';
     band.frequency.value = filter;
@@ -73,6 +74,17 @@ export class Sfx {
         this.burst(0.08, { gain: 0.6, filter: 3200, q: 0.7 });
         this.tone(880, 0.12, { type: 'square', gain: 0.12, endFreq: 1320 });
         this.tone(1320, 0.18, { type: 'sine', gain: 0.18, delay: 0.05 });
+        break;
+      case 'smash':
+        this.burst(0.14, { gain: 0.85, filter: 1600, q: 0.6 });
+        this.tone(150, 0.3, { type: 'sine', gain: 0.55, endFreq: 45 });
+        this.tone(1760, 0.1, { type: 'square', gain: 0.08, endFreq: 880 });
+        break;
+      case 'cheer':
+        // Layered crowd noise that swells and fades.
+        [0, 0.08, 0.18, 0.3, 0.45].forEach((delay, i) => {
+          this.burst(1.1 - i * 0.12, { gain: 0.16, filter: 900 + i * 260, q: 0.5, delay });
+        });
         break;
       case 'bounce':
         this.tone(190, 0.07, { type: 'sine', gain: 0.3 * s, endFreq: 90 });

@@ -49,7 +49,7 @@ export const CONFIG = {
     reach: 1.75,
     idealDistance: 0.7,
     minHitHeight: 0.08,
-    maxHitHeight: 2.6,
+    maxHitHeight: 2.9,
     netGap: 0.6,
     maxX: 7.5,
     maxDepth: 15.5,
@@ -74,6 +74,10 @@ export const CONFIG = {
     flat: { speed: 22, spin: 0, depth: 9.2 },
     topspin: { speed: 20, spin: 1, depth: 9.6 },
     slice: { speed: 15.5, spin: -1, depth: 8.4 },
+    // A stretched player's weak, high return that lands short and sits up. Its speed is set by flightTime (s).
+    float: { flightTime: 1.9, spin: 0, depth: 5 },
+    // errorScale tightens the scatter: a smash is struck from above, close in.
+    smash: { speed: 33, spin: 0, depth: 8.2, errorScale: 0.5, maxAimX: 2.8 },
     chargeSpeedBonus: 9,
     aimGain: 2.4,
     swipeGain: 2.6,
@@ -101,6 +105,13 @@ export const CONFIG = {
     receiverBehind: 1.2,
   },
 
+  // Any rally swing at a ball this high, from inside this depth (m from the net), is a smash.
+  smash: { minHeight: 1.9, maxDepth: 10.5, slowmoDuration: 0.3, shake: 0.25 },
+
+  // How hard a shot is for the AI to return, 0 (comfortable) to 1 (stretched or overpowered).
+  // Stretch comes from the spare time (s) its plan left to reach the ball; pace from the ball's speed (m/s) at contact.
+  pressure: { comfortSlack: 0.35, slackRange: 0.6, paceFrom: 13, paceTo: 20, sitterFrom: 0.4, sitterError: 0.5 },
+
   match: {
     gamesToWin: 3,
     pointPause: 1.6,
@@ -108,11 +119,12 @@ export const CONFIG = {
     aiServeDelay: 0.7,
   },
 
-  // AI tuning. `speed` scales player.maxSpeed; aimError is target scatter (m, sd).
+  // AI tuning. `speed` scales player.maxSpeed; aimError is target scatter (m, sd) when comfortable,
+  // growing by pressureError at full pressure; sitterChance is how often full pressure gives a floater instead.
   difficulty: {
-    easy: { reaction: 0.34, speed: 0.78, aimError: 1.3, timingSd: 0.075, variety: 0.2, openCourt: 0.15, serveError: 0.9 },
-    normal: { reaction: 0.22, speed: 0.9, aimError: 1.2, timingSd: 0.05, variety: 0.45, openCourt: 0.4, serveError: 0.75 },
-    hard: { reaction: 0.13, speed: 1.0, aimError: 0.8, timingSd: 0.03, variety: 0.75, openCourt: 0.7, serveError: 0.45 },
+    easy: { reaction: 0.34, speed: 0.78, aimError: 0.7, pressureError: 1.9, sitterChance: 0.6, timingSd: 0.075, variety: 0.2, openCourt: 0.15, serveError: 0.9 },
+    normal: { reaction: 0.22, speed: 0.9, aimError: 0.45, pressureError: 2.0, sitterChance: 0.45, timingSd: 0.05, variety: 0.45, openCourt: 0.4, serveError: 0.75 },
+    hard: { reaction: 0.13, speed: 1.0, aimError: 0.35, pressureError: 1.8, sitterChance: 0.35, timingSd: 0.03, variety: 0.75, openCourt: 0.7, serveError: 0.45 },
   },
   // On-court aids for reading the AI's shots. contactHeight is the comfortable hitting height (m).
   assist: {
@@ -122,5 +134,5 @@ export const CONFIG = {
     hard: { landing: false, contact: false },
   },
   // Scripted "competent" human stand-in used by tests and the simulation.
-  competent: { reaction: 0.2, speed: 1.0, aimError: 1.2, timingSd: 0.05, variety: 0.4, openCourt: 0.4, serveError: 0.75 },
+  competent: { reaction: 0.2, speed: 1.0, aimError: 1.2, pressureError: 0, sitterChance: 0, timingSd: 0.05, variety: 0.4, openCourt: 0.4, serveError: 0.75 },
 };

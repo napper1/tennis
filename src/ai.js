@@ -2,11 +2,20 @@
 import { simulate } from './physics.js';
 import { sideDir, sideOfZ } from './court.js';
 import { tossApexTime } from './player.js';
+import { clamp } from './utils.js';
 
 const LATERAL_OFFSET = 0.7;
 
 export function idleCommand() {
   return { moveX: 0, moveZ: 0, swing: null, charging: false };
+}
+
+// 0 when there was time to spare and the ball is slow, 1 when stretched (no spare time) or overpowered.
+export function shotPressure(slack, ballSpeed, cfg) {
+  const P = cfg.pressure;
+  const stretch = clamp((P.comfortSlack - slack) / P.slackRange, 0, 1);
+  const pace = clamp((ballSpeed - P.paceFrom) / (P.paceTo - P.paceFrom), 0, 1);
+  return clamp(stretch + pace, 0, 1);
 }
 
 export class AIController {
@@ -48,7 +57,7 @@ export class AIController {
 
     const command = this.moveTo(me, this.plan.x, this.plan.z);
     if (game.time >= this.plan.swingAt) {
-      command.swing = this.chooseShot(game);
+      command.swing = this.chooseShot(game, shotPressure(this.plan.slack, Math.hypot(game.ball.vx, game.ball.vz), game.cfg));
       this.plan = null;
     }
     return command;
@@ -84,6 +93,9 @@ export class AIController {
   makePlan(game, me) {
     const cfg = game.cfg;
     const mustBounce = game.rally.isServe;
+    // Only a floater is worth taking high, as a smash; otherwise stay below smash height.
+    const sitter = game.rally.shotType === 'float';
+    const maxHeight = sitter ? cfg.player.maxHitHeight - 0.1 : cfg.smash.minHeight - 0.05;
     const samples = [];
     let bounces = game.rally.bounces;
     simulate(game.ball, cfg, 3, (b, t, event) => {
@@ -102,21 +114,27 @@ export class AIController {
     let best = null;
     let fallback = null;
     for (const s of samples) {
-      if (s.y < 0.35 || s.y > 1.9) continue;
+      if (s.y < 0.35 || s.y > maxHeight) continue;
       const standX = s.x - LATERAL_OFFSET * (s.x >= me.x ? 1 : -1);
       const needed = Math.hypot(standX - me.x, s.z - me.z) / maxSpeed + 0.12;
       const slack = s.t - needed;
-      const score = Math.abs(s.y - 1.0) + (s.bounced ? 0 : 0.8) + Math.max(0, Math.abs(s.z) - cfg.court.halfLength - 1.5) * 0.3;
+      const score = sitter
+        ? Math.abs(s.y - 2.2) + (Math.abs(s.z) > cfg.smash.maxDepth ? 2 : 0)
+        : Math.abs(s.y - 1.0) + (s.bounced ? 0 : 0.8) + Math.max(0, Math.abs(s.z) - cfg.court.halfLength - 1.5) * 0.3;
       const candidate = { x: standX, z: s.z, t: s.t, score, slack };
       if (slack >= 0 && (!best || score < best.score)) best = candidate;
       if (!fallback || slack > fallback.slack) fallback = candidate;
     }
     const pick = best || fallback;
     if (!pick) return null;
-    return { x: pick.x, z: pick.z, swingAt: game.time + pick.t + this.rng.gauss(this.params.timingSd) };
+    return { x: pick.x, z: pick.z, slack: pick.slack, swingAt: game.time + pick.t + this.rng.gauss(this.params.timingSd) };
   }
 
-  chooseShot(game) {
+  // Comfortable shots are placed well; under pressure they scatter, or float up short and high.
+  chooseShot(game, pressure) {
+    const P = game.cfg.pressure;
+    const sitterOdds = this.params.sitterChance * clamp((pressure - P.sitterFrom) / (1 - P.sitterFrom), 0, 1);
+    if (this.rng.next() < sitterOdds) return { type: 'float', aim: { targetX: this.rng.range(-1.5, 1.5), errorSd: P.sitterError } };
     const type = this.pickShotType(0.6);
     const opponent = game.players[1 - this.side];
     let targetX;
@@ -126,7 +144,7 @@ export class AIController {
     } else {
       targetX = this.rng.range(-2.4, 2.4);
     }
-    return { type, aim: { targetX, errorSd: this.params.aimError } };
+    return { type, aim: { targetX, errorSd: this.params.aimError + pressure * this.params.pressureError } };
   }
 
   moveTo(me, x, z) {

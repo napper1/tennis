@@ -12,6 +12,8 @@ import { contactInfo } from '../player.js';
 const { lerp } = THREE.MathUtils;
 // How long before the ball arrives (s) a player draws the racket back.
 const PREPARE_TIME = 0.45;
+// Camera shake amplitude (m) at the start of a smash's shake.
+const SHAKE_SIZE = 0.6;
 
 export class View {
   constructor(canvas, cfg) {
@@ -43,6 +45,7 @@ export class View {
     this.aids = new ShotAids(this.scene, cfg);
     this.trail = new PowerTrail(this.scene, cfg.ball.visualRadius);
     this.time = 0;
+    this.shake = 0;
     this.tmp = new THREE.Vector3();
     this.animContext = {};
     this.resize();
@@ -59,7 +62,12 @@ export class View {
     for (const e of events) {
       if (e.type === 'hit') {
         const perfect = e.rating === 'perfect';
-        this.particles.burst(e.x, e.y, e.z, perfect ? 26 : 7, perfect ? '#d4f03c' : '#fbf6ea', perfect ? 4.5 : 2.5);
+        if (e.shot === 'smash') {
+          this.particles.burst(e.x, e.y, e.z, 40, '#ff4fa3', 6);
+          this.shake = this.cfg.smash.shake;
+        } else {
+          this.particles.burst(e.x, e.y, e.z, perfect ? 26 : 7, perfect ? '#d4f03c' : '#fbf6ea', perfect ? 4.5 : 2.5);
+        }
         this.trail.onHit(e);
         // A dive moves the player for real, so it needs no drawn step.
         if (e.rating !== 'dive') startLunge(this.characters[e.side], game.players[e.side], e.x, e.z);
@@ -119,7 +127,18 @@ export class View {
     this.particles.update(dt);
     const tracked = game.phase === 'idle' || game.phase === 'matchOver' ? null : trackedPoints(this.tracker, game, dt);
     updateCamera(this.camera, tracked, dt);
+    this.shakeCamera(dt);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  // Jolts the camera off its framing, fading out; the next frame's framing puts it back.
+  shakeCamera(dt) {
+    if (this.shake <= 0) return;
+    const size = SHAKE_SIZE * (this.shake / this.cfg.smash.shake) ** 2;
+    this.shake -= dt;
+    this.camera.position.x += (Math.random() - 0.5) * size;
+    this.camera.position.y += (Math.random() - 0.5) * size;
+    this.camera.updateMatrixWorld();
   }
 
   // Screen position (CSS px) of a world point, for DOM pop-ups.

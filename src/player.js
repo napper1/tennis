@@ -106,6 +106,11 @@ export function rateContact(contact, power, cfg, lead = 0) {
   return tca > 0 ? 'early' : 'late';
 }
 
+// A rally swing at a high ball from inside the smash depth becomes an overhead.
+export function isSmash(player, contact, cfg) {
+  return contact.height >= cfg.smash.minHeight && Math.abs(player.z) <= cfg.smash.maxDepth;
+}
+
 // 1 at the ideal contact distance, falling towards 0 at the edge of reach (or when jammed).
 export function contactQuality(contact, cfg) {
   const { reach, idealDistance } = cfg.player;
@@ -125,13 +130,14 @@ export function computeShot(player, ball, swing, contact, rating, cfg, rng, aim 
   const quality = contactQuality(contact, cfg);
   const towards = sideDir(1 - player.side);
 
-  const { speed, errorSd } = applyRating(
+  const rated = applyRating(
     (shot.speed + S.chargeSpeedBonus * power) * (0.75 + 0.25 * quality),
-    (aim.errorSd ?? T.baseAimError) + (1 - quality) * T.qualityAimError,
+    ((aim.errorSd ?? T.baseAimError) + (1 - quality) * T.qualityAimError) * (shot.errorScale ?? 1),
     rating,
     power,
     T,
   );
+  const { errorSd } = rated;
   // A dive can't be placed by positioning: it goes back down the middle unless swiped.
   const positionalAim = rating === 'dive' ? 0 : contact.offsetX * S.aimGain;
   let targetX = aim.targetX ?? positionalAim + (swing.dx || 0) * S.swipeGain;
@@ -140,9 +146,12 @@ export function computeShot(player, ball, swing, contact, rating, cfg, rng, aim 
     targetX += (rating === 'early' ? leftSign : -leftSign) * T.offDrift;
   }
 
-  targetX = clamp(targetX, -S.maxAimX, S.maxAimX) + rng.gauss(errorSd);
+  const maxAimX = shot.maxAimX ?? S.maxAimX;
+  targetX = clamp(targetX, -maxAimX, maxAimX) + rng.gauss(errorSd);
   const depth = shot.depth + power * 1.2 + rng.gauss(errorSd);
   const curve = shot.spin < 0 ? -Math.sign(targetX - ball.x || 1) * 0.6 : 0;
+  // A floater always hangs in the air for the same time, however far it has to go.
+  const speed = shot.flightTime ? Math.hypot(targetX - ball.x, towards * depth - ball.z) / shot.flightTime : rated.speed;
   const velocity = solveShot(ball, { x: targetX, z: towards * depth }, speed, shot.spin, curve, cfg);
   velocity.vy += rng.gauss(S.launchHeightError * errorSd);
   return { ...velocity, spin: shot.spin, curve, target: { x: targetX, z: towards * depth } };

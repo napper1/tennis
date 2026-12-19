@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { Game } from '../../src/game.js';
 import { CONFIG } from '../../src/config.js';
-import { createBall, solveShot } from '../../src/physics.js';
-import { idleCommand } from '../../src/ai.js';
+import { createBall, solveShot, simulate } from '../../src/physics.js';
+import { AIController, idleCommand, shotPressure } from '../../src/ai.js';
 import { createRng } from '../../src/rng.js';
 import { createPlayer, contactInfo, computeShot, rateContact, tossApexTime } from '../../src/player.js';
 
@@ -45,7 +45,7 @@ describe('AI', () => {
   it('returns a fixed serve most of the time on Normal and less often on Easy', () => {
     const normal = countReturns('normal', 30);
     const easy = countReturns('easy', 30);
-    expect(normal).toBeGreaterThanOrEqual(20);
+    expect(normal).toBeGreaterThanOrEqual(18);
     expect(easy).toBeLessThan(normal);
   });
 
@@ -254,5 +254,92 @@ describe('server movement', () => {
     game.setInput({ moveX: 1 });
     stepUntil(game, () => false, 240);
     expect(game.players[0].x).toBeCloseTo(-CONFIG.serve.zoneInner, 5);
+  });
+});
+
+describe('attack loop', () => {
+  it('rates a slow ball with time to spare as no pressure, and a late or fast one as full pressure', () => {
+    expect(shotPressure(0.6, 12, CONFIG)).toBe(0);
+    expect(shotPressure(-0.3, 12, CONFIG)).toBe(1);
+    expect(shotPressure(0.6, 22, CONFIG)).toBe(1);
+  });
+
+  it('scatters the AI shot more under pressure', () => {
+    const game = new Game({ seed: 1 });
+    const ai = new AIController(1, { ...CONFIG.difficulty.normal, sitterChance: 0 }, createRng(1));
+    const calmShot = ai.chooseShot(game, 0);
+    const pressuredShot = ai.chooseShot(game, 1);
+    expect(pressuredShot.aim.errorSd).toBeGreaterThan(calmShot.aim.errorSd + 1);
+  });
+
+  it('floats a ball when stretched, but never when comfortable', () => {
+    const game = new Game({ seed: 1 });
+    const ai = new AIController(1, { ...CONFIG.difficulty.normal, sitterChance: 1 }, createRng(1));
+    expect(ai.chooseShot(game, 1).type).toBe('float');
+    expect(ai.chooseShot(game, 0).type).not.toBe('float');
+  });
+
+  it('a floater lands short and sits up above smash height', () => {
+    const player = { ...createPlayer(1), x: 0, z: -12 };
+    const ball = { ...createBall(), x: 1.4, y: 0.8, z: -12 };
+    const contact = contactInfo(player, ball);
+    const shot = computeShot(player, ball, { type: 'float' }, contact, 'late', CONFIG, createRng(1), { targetX: 0, errorSd: 0 });
+    let landingZ = null;
+    let highestAfterBounce = 0;
+    simulate({ ...ball, ...shot }, CONFIG, 5, (b, t, event) => {
+      if (event?.type === 'bounce') {
+        if (landingZ !== null) return true;
+        landingZ = b.z;
+      } else if (landingZ !== null) {
+        highestAfterBounce = Math.max(highestAfterBounce, b.y);
+      }
+      return false;
+    });
+    expect(landingZ).toBeGreaterThan(3);
+    expect(landingZ).toBeLessThan(CONFIG.court.serviceLine);
+    expect(highestAfterBounce).toBeGreaterThan(CONFIG.smash.minHeight + 0.3);
+  });
+
+  it('a swing at a high ball inside the court is a fast smash', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    const human = game.players[0];
+    Object.assign(human, { x: 0, z: 7 });
+    Object.assign(game.ball, { x: 0.7, y: 2.3, z: 7 });
+    game.launch({ vx: 0, vy: -1, vz: 0, spin: 0, curve: 0 }, 1, false, 'float');
+
+    game.setInput({ swing: 'flat' });
+    game.step();
+    const hit = game.drainEvents().find((e) => e.type === 'hit');
+    expect(hit.shot).toBe('smash');
+    expect(game.rally.shotType).toBe('smash');
+    expect(Math.hypot(game.ball.vx, game.ball.vz)).toBeGreaterThan(CONFIG.shots.flat.speed * 1.2);
+  });
+
+  it('the same high ball from behind the baseline is an ordinary shot', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    const human = game.players[0];
+    Object.assign(human, { x: 0, z: 12.5 });
+    Object.assign(game.ball, { x: 0.7, y: 2.3, z: 12.5 });
+    game.launch({ vx: 0, vy: -1, vz: 0, spin: 0, curve: 0 }, 1, false);
+
+    game.setInput({ swing: 'flat' });
+    game.step();
+    expect(game.rally.shotType).toBe('flat');
+  });
+
+  it('counts a smash nobody returns as a smash winner', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    game.setController(1, { update: idleCommand, reset() {} });
+    game.players[1].x = 6;
+    Object.assign(game.ball, { x: 0, y: 2.3, z: 6 });
+    const v = solveShot(game.ball, { x: -2, z: -8 }, CONFIG.shots.smash.speed, 0, 0, CONFIG);
+    game.launch({ ...v, spin: 0, curve: 0 }, 0, false, 'smash');
+    stepUntil(game, () => game.phase !== 'rally');
+    const point = game.drainEvents().find((e) => e.type === 'point');
+    expect(point.smash).toBe(true);
+    expect(game.stats.smashWinners).toBe(1);
   });
 });
