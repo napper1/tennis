@@ -6,6 +6,7 @@ import { createCharacter, animateCharacter, startLunge } from './characters.js';
 import { Shadows, BallShadow, Particles, createChargeRing, createBounceMarker, MARKER_LIFE } from './effects.js';
 import { ShotAids } from './aids.js';
 import { PowerTrail } from './trail.js';
+import { toon, outline } from './toon.js';
 import { sideDir } from '../court.js';
 import { contactInfo } from '../player.js';
 
@@ -30,10 +31,10 @@ export class View {
       this.scene.add(c.root);
       return c;
     });
-    this.ball = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(cfg.ball.visualRadius, 1),
-      new THREE.MeshLambertMaterial({ color: '#e4ff3a', emissive: '#4a5500' }),
-    );
+    this.ball = outline(new THREE.Mesh(
+      new THREE.IcosahedronGeometry(cfg.ball.visualRadius, 2),
+      toon({ color: '#e4ff3a', emissive: '#4a5500' }),
+    ), 0.03);
     this.scene.add(this.ball);
     this.shadows = new Shadows(this.scene, 2);
     this.ballShadow = new BallShadow(this.scene, cfg.ball.visualRadius);

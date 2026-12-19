@@ -3,14 +3,14 @@ import { clamp } from '../utils.js';
 
 // The lens is fixed; the downward angle is fitted to the screen shape on resize.
 // Wide phone screens get a shallower angle so the court is shorter on screen and can be drawn bigger.
-const WIDE = { aspect: 2.1, pitch: THREE.MathUtils.degToRad(27) };
-const SQUARE = { aspect: 1.3, pitch: THREE.MathUtils.degToRad(32) };
+const WIDE = { aspect: 2.1, pitch: THREE.MathUtils.degToRad(31) };
+const SQUARE = { aspect: 1.3, pitch: THREE.MathUtils.degToRad(36) };
 const FOV = 40;
 const TAN_HALF_FOV = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
 // The overview (title screen) shows both baselines, the doubles alleys and the far player's head.
 const OVERVIEW_POINTS = [
   { x: -6, y: 0, z: 14.8 }, { x: 6, y: 0, z: 14.8 },
-  { x: -5.8, y: 2.3, z: -13.6 }, { x: 5.8, y: 2.3, z: -13.6 },
+  { x: -5.8, y: 2.5, z: -13.6 }, { x: 5.8, y: 2.5, z: -13.6 },
 ];
 // Screen limits in normalised device coordinates; the top leaves room for the scoreboard.
 const TOP = 0.72;
@@ -18,7 +18,7 @@ const BOTTOM = -0.95;
 const SIDE = 0.94;
 
 // In play the camera gets this much closer than the overview when the action is near the human.
-const CLOSEST = 0.8;
+const CLOSEST = 0.75;
 // Where spare screen height goes: 0 keeps the tracked points at the bottom, 1 at the top.
 const TRACK_BIAS = 0.03;
 const MAX_PAN_X = 2.6;
@@ -103,7 +103,7 @@ export function trackedPoints(tracker, game, dt) {
   anchor.z = clamp(anchor.z, human.z - DEAD_ZONE, human.z + DEAD_ZONE);
   const points = [];
   for (const x of [anchor.x - DEAD_ZONE, anchor.x + DEAD_ZONE]) {
-    points.push({ x, y: 0, z: anchor.z + DEAD_ZONE + 0.6 }, { x, y: 2.1, z: anchor.z - DEAD_ZONE });
+    points.push({ x, y: 0, z: anchor.z + DEAD_ZONE + 0.6 }, { x, y: 2.3, z: anchor.z - DEAD_ZONE });
   }
 
   const ballX = clamp(ball.x, -9, 9);

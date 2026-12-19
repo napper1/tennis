@@ -1,38 +1,42 @@
-// Static scene: sky, ground, court, net and stands. Merged where possible to keep draw calls low.
+// Static scene: walled arena, one-colour floor, court lines, net and stands. Merged where possible to keep draw calls low.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRng } from '../rng.js';
 import { vertexColored } from './geometry.js';
+import { toon, outline } from './toon.js';
 
 const COLORS = {
-  court: '#3b7fc4',
-  apron: '#2a9d72',
+  floor: '#3e9aa8',
   line: '#fbf6ea',
-  grass: '#3a8f5c',
-  stand: '#1d3461',
-  standTop: '#294a85',
+  stand: '#f4ecd8',
+  standTop: '#e0533f',
+  wall: '#3fb56b',
+  wallDark: '#2f9a58',
+  wallTrim: '#fbf6ea',
 };
+
+// Arena walls sit just behind the stands.
+const WALL = { back: -27.4, side: 19.4, front: 30, backHeight: 8, sideHeight: 5 };
 
 const TEX_PX_PER_M = 48;
 const AREA = { w: 21, l: 40 };
 
 export function buildEnvironment(scene, courtCfg) {
-  scene.background = skyTexture();
-  scene.fog = new THREE.Fog('#a9d4f5', 60, 120);
+  scene.background = new THREE.Color(COLORS.wallDark);
 
-  scene.add(new THREE.HemisphereLight('#dff0ff', '#3d6b4a', 2.2));
+  scene.add(new THREE.HemisphereLight('#e8f6ff', '#4a8a90', 2.2));
   const sun = new THREE.DirectionalLight('#fff0d6', 2.2);
   sun.position.set(6, 14, 9);
   scene.add(sun);
 
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), new THREE.MeshLambertMaterial({ color: COLORS.grass }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), toon({ color: COLORS.floor }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.02;
   scene.add(ground);
 
   const court = new THREE.Mesh(
     new THREE.PlaneGeometry(AREA.w, AREA.l),
-    new THREE.MeshLambertMaterial({ map: courtTexture(courtCfg) }),
+    toon({ map: courtTexture(courtCfg) }),
   );
   court.rotation.x = -Math.PI / 2;
   scene.add(court);
@@ -40,22 +44,56 @@ export function buildEnvironment(scene, courtCfg) {
   scene.add(buildNet(courtCfg));
   scene.add(buildNetFrame(courtCfg));
   scene.add(buildStands());
+  scene.add(buildWalls());
 }
 
-function skyTexture() {
+// Painted wall panels: vertical stripes, a trim line along the top and the game's name on the back wall.
+function wallTexture(width, height, label) {
+  const scale = 32;
   const canvas = document.createElement('canvas');
-  canvas.width = 4;
-  canvas.height = 256;
+  canvas.width = width * scale;
+  canvas.height = height * scale;
   const ctx = canvas.getContext('2d');
-  const gradient = ctx.createLinearGradient(0, 0, 0, 256);
-  gradient.addColorStop(0, '#5aa8ee');
-  gradient.addColorStop(0.6, '#a9d4f5');
-  gradient.addColorStop(1, '#ffe7c2');
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, 4, 256);
+  for (let x = 0; x < width; x += 2) {
+    ctx.fillStyle = (x / 2) % 2 ? COLORS.wallDark : COLORS.wall;
+    ctx.fillRect(x * scale, 0, 2 * scale, canvas.height);
+  }
+  ctx.fillStyle = COLORS.wallTrim;
+  ctx.fillRect(0, 0.6 * scale, canvas.width, 0.25 * scale);
+  if (label) {
+    ctx.font = `900 ${2.2 * scale}px ui-rounded, system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 0.35 * scale;
+    ctx.strokeStyle = '#14284b';
+    ctx.strokeText(label, canvas.width / 2, 2.6 * scale);
+    ctx.fillStyle = '#d4f03c';
+    ctx.fillText(label, canvas.width / 2, 2.6 * scale);
+  }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
+}
+
+function buildWalls() {
+  const group = new THREE.Group();
+  const backWidth = WALL.side * 2;
+  const back = new THREE.Mesh(
+    new THREE.PlaneGeometry(backWidth, WALL.backHeight),
+    toon({ map: wallTexture(backWidth, WALL.backHeight, 'RALLY POP') }),
+  );
+  back.position.set(0, WALL.backHeight / 2, WALL.back);
+  group.add(back);
+
+  const sideLength = WALL.front - WALL.back;
+  const sideMaterial = toon({ map: wallTexture(sideLength, WALL.sideHeight) });
+  for (const s of [-1, 1]) {
+    const side = new THREE.Mesh(new THREE.PlaneGeometry(sideLength, WALL.sideHeight), sideMaterial);
+    side.rotation.y = -s * Math.PI / 2;
+    side.position.set(s * WALL.side, WALL.sideHeight / 2, (WALL.front + WALL.back) / 2);
+    group.add(side);
+  }
+  return group;
 }
 
 function courtTexture(c) {
@@ -67,10 +105,8 @@ function courtTexture(c) {
   const cx = (x) => px(x + AREA.w / 2);
   const cz = (z) => px(z + AREA.l / 2);
 
-  ctx.fillStyle = COLORS.apron;
+  ctx.fillStyle = COLORS.floor;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = COLORS.court;
-  ctx.fillRect(cx(-c.halfWidthDoubles), cz(-c.halfLength), px(c.halfWidthDoubles * 2), px(c.halfLength * 2));
 
   ctx.fillStyle = COLORS.line;
   const lineW = px(0.08);
@@ -97,8 +133,10 @@ function buildNet(c) {
   canvas.width = 256;
   canvas.height = 32;
   const ctx = canvas.getContext('2d');
+  ctx.fillStyle = 'rgba(20,30,45,0.35)';
+  ctx.fillRect(0, 0, 256, 32);
   ctx.strokeStyle = 'rgba(20,30,45,0.95)';
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 3;
   for (let x = 0; x <= 256; x += 8) {
     ctx.beginPath();
     ctx.moveTo(x, 0);
@@ -113,7 +151,7 @@ function buildNet(c) {
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping;
-  texture.repeat.set(6, 1);
+  texture.repeat.set(4, 1);
   const net = new THREE.Mesh(
     new THREE.PlaneGeometry(c.netHalfWidth * 2, c.netHeight),
     new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide, depthWrite: false }),
@@ -123,9 +161,10 @@ function buildNet(c) {
 }
 
 function buildNetFrame(c) {
-  const tape = new THREE.BoxGeometry(c.netHalfWidth * 2, 0.07, 0.03).translate(0, c.netHeight, 0);
-  const posts = [-1, 1].map((s) => new THREE.CylinderGeometry(0.05, 0.05, 1.07, 8).translate(s * (c.netHalfWidth + 0.05), 0.535, 0));
-  return new THREE.Mesh(mergeGeometries([tape, ...posts]), new THREE.MeshLambertMaterial({ color: '#f4f1e8' }));
+  // Chunky tape and posts so the net reads at a distance; its height stays the real 0.914 m.
+  const tape = new THREE.BoxGeometry(c.netHalfWidth * 2, 0.16, 0.08).translate(0, c.netHeight - 0.08, 0);
+  const posts = [-1, 1].map((s) => new THREE.CylinderGeometry(0.11, 0.11, 1.2, 10).translate(s * (c.netHalfWidth + 0.1), 0.6, 0));
+  return outline(new THREE.Mesh(mergeGeometries([tape, ...posts]), toon({ color: '#f4f1e8' })), 0.025);
 }
 
 // Low tiered stands with a blocky crowd, merged into one vertex-coloured mesh.
@@ -158,5 +197,5 @@ function buildStands() {
   // Low advertising-style wall behind the near baseline (kept short so it never blocks the camera).
   const wall = new THREE.BoxGeometry(24, 0.5, 0.2).translate(0, 0.25, 19);
   colored(wall, '#ff8a3d');
-  return new THREE.Mesh(mergeGeometries(parts), new THREE.MeshLambertMaterial({ vertexColors: true }));
+  return new THREE.Mesh(mergeGeometries(parts), toon({ vertexColors: true }));
 }
