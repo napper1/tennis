@@ -75,7 +75,9 @@ export class View {
     const bz = lerp(pb.z, b.z, alpha);
     this.ball.position.set(bx, by, bz);
     this.ball.visible = game.phase !== 'idle';
-    this.ballShadow.set(bx, by, bz, game.phase !== 'idle');
+    // The held ball needs no shadow, and the toss lands on the server, so it gets a small one.
+    const tossed = game.phase === 'toss';
+    this.ballShadow.set(bx, by, bz, game.phase !== 'idle' && game.phase !== 'serve', tossed ? 0.45 : 1);
     this.aids.update(game, dt);
     this.trail.update(game, bx, by, bz, dt);
 
