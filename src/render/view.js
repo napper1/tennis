@@ -1,7 +1,7 @@
 // Ties the renderer, scene and entity visuals to the game state.
 import * as THREE from 'three';
 import { buildEnvironment } from './scene.js';
-import { createCamera, resizeCamera, updateCamera } from './camera.js';
+import { createCamera, resizeCamera, updateCamera, trackedPoints } from './camera.js';
 import { createCharacter, animateCharacter } from './characters.js';
 import { Shadows, BallShadow, Particles, createChargeRing, createBounceMarker, MARKER_LIFE } from './effects.js';
 import { ShotAids } from './aids.js';
@@ -106,7 +106,8 @@ export class View {
       this.marker.visible = this.marker.userData.life > 0;
     }
     this.particles.update(dt);
-    updateCamera(this.camera, game.phase === 'idle' ? 0 : bx, dt);
+    const tracked = game.phase === 'idle' || game.phase === 'matchOver' ? null : trackedPoints(game, game.ball);
+    updateCamera(this.camera, tracked, dt);
     this.renderer.render(this.scene, this.camera);
   }
 
