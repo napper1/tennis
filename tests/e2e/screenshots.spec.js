@@ -13,7 +13,12 @@ for (const size of SIZES) {
     await page.waitForFunction(() => window.__game);
     await page.waitForTimeout(300);
     await page.screenshot({ path: `docs/screenshots/${size.name}-title.png` });
-    if (size.name === 'portrait') return;
+    if (size.name === 'portrait') {
+      await page.evaluate(() => window.__game.start());
+      await page.waitForTimeout(200);
+      await page.screenshot({ path: `docs/screenshots/${size.name}-in-match.png` });
+      return;
+    }
 
     await startMatch(page);
     await page.evaluate(() => {
@@ -23,7 +28,7 @@ for (const size of SIZES) {
     });
     await page.waitForFunction(() => {
       const s = window.__game.getState();
-      return s.phase === 'rally' && s.rally.shots >= 3 && s.ball.z > 4;
+      return s.phase === 'rally' && s.rally.shots >= 2 && s.ball.z > 6 && s.ball.vz > 0;
     }, null, { timeout: 30_000 });
     await freeze(page);
     await page.waitForTimeout(150);

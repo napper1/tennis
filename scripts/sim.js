@@ -2,6 +2,7 @@
 import { writeFileSync } from 'node:fs';
 import { Game } from '../src/game.js';
 import { CONFIG } from '../src/config.js';
+import { solveShot, simulate } from '../src/physics.js';
 
 export function runPoints({ points, seed, difficulty, nearParams }) {
   const game = new Game({ seed, difficulty, autoplay: true, nearParams });
@@ -26,6 +27,33 @@ function summarise(stats) {
     farWinRate: stats.pointsWon[1] / p,
     ratings: stats.ratings,
   };
+}
+
+// Same contact point and target for each shot type, to compare flight and bounce.
+function shotProfiles() {
+  const from = { x: 0, y: 1.0, z: 11, vx: 0, vy: 0, vz: 0, spin: 0, curve: 0 };
+  const types = { flat: [CONFIG.shots.flat, 0], topspin: [CONFIG.shots.topspin, 0], slice: [CONFIG.shots.slice, 0.6], charged: [CONFIG.shots.flat, 0] };
+  return Object.entries(types).map(([name, [shot, curve]]) => {
+    const speed = shot.speed + (name === 'charged' ? CONFIG.shots.chargeSpeedBonus : 0);
+    const v = solveShot(from, { x: 0, z: -9 }, speed, shot.spin, curve, CONFIG);
+    let apex = 0;
+    let bounceT = null;
+    let kickApex = 0;
+    let speedAfter = 0;
+    let lateral = 0;
+    simulate({ ...from, ...v, spin: shot.spin, curve }, CONFIG, 4, (b, t, event) => {
+      if (bounceT === null) apex = Math.max(apex, b.y);
+      if (event?.type === 'bounce' && bounceT === null) {
+        bounceT = t;
+        speedAfter = Math.hypot(b.vx, b.vz);
+        lateral = b.x;
+        return false;
+      }
+      if (bounceT !== null) kickApex = Math.max(kickApex, b.y);
+      return bounceT !== null && b.vy < 0;
+    });
+    return { name, speed: Math.hypot(v.vx, v.vz), apex, flight: bounceT, kickApex, speedAfter, lateral };
+  });
 }
 
 const pct = (v) => `${(v * 100).toFixed(1)}%`;
@@ -61,6 +89,12 @@ function main() {
     '| Scenario | Points | Avg rally (shots) | Ace | Double fault | Net fault | Out | Far win |',
     '|---|---|---|---|---|---|---|---|',
     ...rows.map((r) => `| ${r.label} | ${r.points} | ${r.avgRally.toFixed(2)} | ${pct(r.aceRate)} | ${pct(r.doubleFaultRate)} | ${pct(r.netFaultRate)} | ${pct(r.outRate)} | ${pct(r.farWinRate)} |`),
+    '',
+    'Shot types from the same contact point (x 0, height 1 m, z 11) to the same target (x 0, z -9):',
+    '',
+    '| Shot | Launch speed | Flight apex | Time to bounce | Bounce kick height | Speed after bounce |',
+    '|---|---|---|---|---|---|',
+    ...shotProfiles().map((p) => `| ${p.name} | ${p.speed.toFixed(1)} m/s | ${p.apex.toFixed(2)} m | ${p.flight.toFixed(2)} s | ${p.kickApex.toFixed(2)} m | ${p.speedAfter.toFixed(1)} m/s |`),
     '',
     'Contact ratings (all shots):',
     '',

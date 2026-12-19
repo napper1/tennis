@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// Landscape phone with touch. Software GL keeps WebGL available in headless runs.
+// Landscape phone with touch.
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 60_000,
@@ -11,7 +11,8 @@ export default defineConfig({
     baseURL: 'http://localhost:5199',
     ...devices['Pixel 7 landscape'],
     viewport: { width: 844, height: 390 },
-    launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
+    // Set PW_SOFTWARE_GL=1 on machines without a usable GPU.
+    launchOptions: { args: process.env.PW_SOFTWARE_GL ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [] },
   },
   projects: [{ name: 'mobile-chromium', use: { browserName: 'chromium', channel: process.env.PW_CHANNEL ?? 'chrome' } }],
   webServer: {
