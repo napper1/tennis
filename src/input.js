@@ -66,7 +66,7 @@ export class InputManager {
     }
     if (isMouse && e.button !== 0) return;
     if (this.swingTouch) return;
-    const touch = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, decided: false, charging: false };
+    const touch = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, pressedAt: e.timeStamp, decided: false, charging: false };
     touch.timer = setTimeout(() => {
       if (this.swingTouch !== touch || touch.decided) return;
       touch.charging = true;
@@ -112,7 +112,9 @@ export class InputManager {
       const dy = touch.y - touch.y0;
       const swiped = Math.hypot(dx, dy) >= SWIPE_DISTANCE;
       const type = swiped ? swipeType(dx, dy) : 'flat';
-      this.onChange({ swing: { type, dx: swiped ? aimFromSwipe(dx) : 0, charged: touch.charging } });
+      // A tap only fires on release, so its timing is judged from the press.
+      const lead = touch.charging || swiped ? 0 : Math.min((e.timeStamp - touch.pressedAt) / 1000, HOLD_DELAY);
+      this.onChange({ swing: { type, dx: swiped ? aimFromSwipe(dx) : 0, charged: touch.charging, lead } });
     }
     if (touch.charging) this.emitCharging();
   }

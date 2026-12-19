@@ -4,7 +4,7 @@ import { CONFIG } from '../../src/config.js';
 import { createBall, solveShot } from '../../src/physics.js';
 import { idleCommand } from '../../src/ai.js';
 import { createRng } from '../../src/rng.js';
-import { createPlayer, contactInfo, computeShot, tossApexTime } from '../../src/player.js';
+import { createPlayer, contactInfo, computeShot, rateContact, tossApexTime } from '../../src/player.js';
 
 function stepUntil(game, predicate, maxSteps = 120 * 20) {
   for (let i = 0; i < maxSteps; i++) {
@@ -153,6 +153,14 @@ describe('match flow', () => {
       return Math.hypot(shot.vx, shot.vz);
     });
     expect(speeds[1]).toBeGreaterThan(speeds[0] * 1.2);
+  });
+});
+
+describe('tap timing', () => {
+  it('judges a tap from when the finger went down, not when it lifted', () => {
+    const lateByTapLength = { dist: 0.7, tca: -0.08, offsetX: 0.7, height: 1 };
+    expect(rateContact(lateByTapLength, 0, CONFIG)).toBe('late');
+    expect(rateContact(lateByTapLength, 0, CONFIG, 0.08)).toBe('perfect');
   });
 });
 

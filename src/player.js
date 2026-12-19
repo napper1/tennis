@@ -37,8 +37,10 @@ export function tossApexTime(cfg) {
 export function movePlayer(player, moveX, moveZ, speedScale, dt, cfg) {
   const P = cfg.player;
   const [mx, mz] = clampLength(moveX, moveZ);
-  const maxSpeed = P.maxSpeed * speedScale * (player.charging ? P.chargeSpeedFactor : 1);
-  const blend = Math.min(1, P.accel * dt);
+  const swingFactor = player.swingTime < P.swingSlowTime ? P.swingSpeedFactor : 1;
+  const maxSpeed = P.maxSpeed * speedScale * (player.charging ? P.chargeSpeedFactor : 1) * swingFactor;
+  // Stopping is quicker than starting, so the player doesn't slide past the spot.
+  const blend = Math.min(1, (mx === 0 && mz === 0 ? P.brake : P.accel) * dt);
   player.vx += (mx * maxSpeed - player.vx) * blend;
   player.vz += (mz * maxSpeed - player.vz) * blend;
   player.x = clamp(player.x + player.vx * dt, -P.maxX, P.maxX);
@@ -59,13 +61,15 @@ export function contactInfo(player, ball) {
   };
 }
 
-export function rateContact(contact, power, cfg) {
+// `lead` (s) is how long ago the player committed to the swing, so a tap is judged from when the finger went down.
+export function rateContact(contact, power, cfg, lead = 0) {
   const P = cfg.player;
   if (contact.dist > P.reach || contact.height < P.minHitHeight || contact.height > P.maxHitHeight) return 'miss';
   const T = cfg.timing;
   const window = T.perfectWindow + (T.perfectWindowCharged - T.perfectWindow) * power;
-  if (Math.abs(contact.tca) <= window) return 'perfect';
-  return contact.tca > 0 ? 'early' : 'late';
+  const tca = contact.tca + lead;
+  if (Math.abs(tca) <= window) return 'perfect';
+  return tca > 0 ? 'early' : 'late';
 }
 
 // 1 at the ideal contact distance, falling towards 0 at the edge of reach (or when jammed).

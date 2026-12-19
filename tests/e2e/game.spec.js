@@ -45,7 +45,8 @@ test.describe('Rally Pop', () => {
     const startX = state.players[0].x;
     await touch.start(STICK);
     await touch.move({ ...STICK, x: STICK.x + 60 });
-    state = await step(page, 30);
+    // The serve plants the feet for a moment, so give the run time to get going.
+    state = await step(page, 40);
     expect(state.players[0].x).toBeGreaterThan(startX + 1);
 
     // Second finger swings while the first keeps steering.

@@ -20,6 +20,7 @@ export class UI {
       rating: $('rating'),
       hint: $('hint'),
       call: $('call'),
+      scoreboard: $('scoreboard'),
       pointsNear: $('points-near'),
       pointsFar: $('points-far'),
       gamesNear: $('games-near'),
@@ -28,6 +29,7 @@ export class UI {
       rowFar: document.querySelector('#scoreboard .far'),
     };
     this.hintVisible = false;
+    this.scoreHidden = false;
     this.ratingTimer = 0;
     this.difficulty = readSetting(STORAGE.difficulty, 'normal');
     if (!['easy', 'normal', 'hard'].includes(this.difficulty)) this.difficulty = 'normal';
@@ -211,6 +213,13 @@ export class UI {
       el.rowNear.classList.toggle('serving', score.server === 0);
       el.rowFar.classList.toggle('serving', score.server === 1);
       if (labels.call && game.phase !== 'idle') this.call(labels.call);
+    }
+
+    // The score can't change mid-point, so it stays out of the way while the ball is live.
+    const live = game.phase === 'toss' || game.phase === 'rally';
+    if (live !== this.scoreHidden) {
+      this.scoreHidden = live;
+      this.el.scoreboard.classList.toggle('live', live);
     }
 
     if (this.callTimer > 0) {
