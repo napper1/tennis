@@ -1,19 +1,26 @@
-// Static scene: walled arena, one-colour floor, court lines, net and stands. Merged where possible to keep draw calls low.
+// Static scene: walled arena, two-tone floor, court lines, net, stands and courtside furniture. Merged where possible to keep draw calls low.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRng } from '../rng.js';
-import { vertexColored } from './geometry.js';
+import { vertexColored, mergeColored } from './geometry.js';
 import { toon, outline } from './toon.js';
 
 const COLORS = {
-  floor: '#3e9aa8',
+  court: '#45a5b3',
+  apron: '#2f8695',
   line: '#fbf6ea',
   stand: '#f4ecd8',
   standTop: '#e0533f',
   wall: '#3fb56b',
   wallDark: '#2f9a58',
   wallTrim: '#fbf6ea',
+  furniture: '#f4f1e8',
+  ink: '#14110f',
 };
+
+// Far away along its direction so the whole arena sits inside the shadow camera's depth range.
+const SUN = new THREE.Vector3(18, 42, 27);
+const SHADOW_HALF_SIZE = 28;
 
 // Arena walls sit just behind the stands.
 const WALL = { back: -27.4, side: 19.4, front: 30, backHeight: 8, sideHeight: 5 };
@@ -26,12 +33,19 @@ export function buildEnvironment(scene, courtCfg) {
 
   scene.add(new THREE.HemisphereLight('#e8f6ff', '#4a8a90', 2.2));
   const sun = new THREE.DirectionalLight('#fff0d6', 2.2);
-  sun.position.set(6, 14, 9);
+  sun.position.copy(SUN);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.radius = 3;
+  sun.shadow.bias = -0.0005;
+  Object.assign(sun.shadow.camera, { left: -SHADOW_HALF_SIZE, right: SHADOW_HALF_SIZE, top: SHADOW_HALF_SIZE, bottom: -SHADOW_HALF_SIZE, near: 10, far: 110 });
+  sun.shadow.camera.updateProjectionMatrix();
   scene.add(sun);
 
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), toon({ color: COLORS.floor }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), toon({ color: COLORS.apron }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.02;
+  ground.receiveShadow = true;
   scene.add(ground);
 
   const court = new THREE.Mesh(
@@ -39,10 +53,13 @@ export function buildEnvironment(scene, courtCfg) {
     toon({ map: courtTexture(courtCfg) }),
   );
   court.rotation.x = -Math.PI / 2;
+  court.receiveShadow = true;
   scene.add(court);
 
   scene.add(buildNet(courtCfg));
+  scene.add(buildNetShadow(courtCfg));
   scene.add(buildNetFrame(courtCfg));
+  scene.add(buildCourtside(courtCfg));
   scene.add(buildStands());
   scene.add(buildWalls());
 }
@@ -105,14 +122,16 @@ function courtTexture(c) {
   const cx = (x) => px(x + AREA.w / 2);
   const cz = (z) => px(z + AREA.l / 2);
 
-  ctx.fillStyle = COLORS.floor;
+  const L = c.halfLength;
+  ctx.fillStyle = COLORS.apron;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = COLORS.court;
+  ctx.fillRect(cx(-c.halfWidthDoubles), cz(-L), px(c.halfWidthDoubles * 2), px(L * 2));
 
   ctx.fillStyle = COLORS.line;
   const lineW = px(0.08);
   const hLine = (z, x0, x1) => ctx.fillRect(cx(x0), cz(z) - lineW / 2, px(x1 - x0), lineW);
   const vLine = (x, z0, z1) => ctx.fillRect(cx(x) - lineW / 2, cz(z0), lineW, px(z1 - z0));
-  const L = c.halfLength;
   hLine(-L, -c.halfWidthDoubles, c.halfWidthDoubles);
   hLine(L, -c.halfWidthDoubles, c.halfWidthDoubles);
   hLine(-c.serviceLine, -c.halfWidthSingles, c.halfWidthSingles);
@@ -164,10 +183,53 @@ function buildNetFrame(c) {
   // Chunky tape and posts so the net reads at a distance; its height stays the real 0.914 m.
   const tape = new THREE.BoxGeometry(c.netHalfWidth * 2, 0.16, 0.08).translate(0, c.netHeight - 0.08, 0);
   const posts = [-1, 1].map((s) => new THREE.CylinderGeometry(0.11, 0.11, 1.2, 10).translate(s * (c.netHalfWidth + 0.1), 0.6, 0));
-  return outline(new THREE.Mesh(mergeGeometries([tape, ...posts]), toon({ color: '#f4f1e8' })), 0.025);
+  const frame = outline(new THREE.Mesh(mergeGeometries([tape, ...posts]), toon({ color: COLORS.furniture })), 0.025);
+  frame.castShadow = true;
+  return frame;
 }
 
-// Low tiered stands with a blocky crowd, merged into one vertex-coloured mesh.
+// The mesh of the net is see-through, so its shadow is a faint quad laid where the sun would throw it.
+function buildNetShadow(c) {
+  const w = c.netHalfWidth;
+  const dx = -SUN.x / SUN.y * c.netHeight;
+  const dz = -SUN.z / SUN.y * c.netHeight;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute([-w, 0, 0, w, 0, 0, w + dx, 0, dz, -w + dx, 0, dz], 3));
+  geometry.setIndex([0, 1, 2, 0, 2, 3]);
+  const shadow = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: COLORS.ink, transparent: true, opacity: 0.16, depthWrite: false }));
+  shadow.position.y = 0.012;
+  shadow.renderOrder = 1;
+  return shadow;
+}
+
+// Umpire chair and player benches beside the net, merged into one outlined mesh.
+function buildCourtside(c) {
+  const parts = [];
+  const box = (w, h, d, x, y, z, color) => parts.push(vertexColored(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color));
+
+  const chairX = -(c.netHalfWidth + 2.2);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.1, 1.7, 0.1, chairX + sx * 0.4, 0.85, sz * 0.4, COLORS.furniture);
+  for (const y of [0.5, 1.05]) box(0.1, 0.08, 0.9, chairX + 0.4, y, 0, COLORS.furniture);
+  box(1, 0.12, 1, chairX, 1.7, 0, COLORS.standTop);
+  box(0.12, 0.8, 1, chairX - 0.44, 2.15, 0, COLORS.standTop);
+  box(0.45, 0.55, 0.5, chairX, 2.03, 0, '#ffd23f');
+  box(0.34, 0.34, 0.34, chairX + 0.02, 2.5, 0, '#f2c29b');
+
+  const benchX = c.netHalfWidth + 2.4;
+  for (const sz of [-1, 1]) {
+    const z = sz * 3.2;
+    box(0.5, 0.1, 2, benchX, 0.45, z, COLORS.furniture);
+    for (const dz of [-0.8, 0.8]) box(0.4, 0.45, 0.1, benchX, 0.225, z + dz, COLORS.furniture);
+    box(0.1, 0.5, 2, benchX + 0.25, 0.8, z, COLORS.standTop);
+    box(0.35, 0.3, 0.6, benchX - 0.05, 0.65, z + sz * 0.4, '#8b5cf6');
+  }
+
+  const furniture = outline(new THREE.Mesh(mergeColored(parts), toon({ vertexColors: true })), 0.03);
+  furniture.castShadow = true;
+  return furniture;
+}
+
+// Low tiered stands with a blocky crowd and hoardings in front, merged into one vertex-coloured mesh.
 function buildStands() {
   const rng = createRng(99);
   const parts = [];
@@ -197,5 +259,22 @@ function buildStands() {
   // Low advertising-style wall behind the near baseline (kept short so it never blocks the camera).
   const wall = new THREE.BoxGeometry(24, 0.5, 0.2).translate(0, 0.25, 19);
   colored(wall, '#ff8a3d');
-  return new THREE.Mesh(mergeGeometries(parts), toon({ vertexColors: true }));
+
+  const boardColors = ['#ff8a3d', '#fbf6ea', '#8b5cf6', '#d4f03c'];
+  const hoarding = (cx, cz, length, rotY) => {
+    const panels = Math.round(length / 4);
+    const panelLength = length / panels;
+    for (let i = 0; i < panels; i++) {
+      const g = new THREE.BoxGeometry(panelLength, 0.9, 0.2).translate(-length / 2 + (i + 0.5) * panelLength, 0.45, 0);
+      g.rotateY(rotY).translate(cx, 0, cz);
+      colored(g, boardColors[i % boardColors.length]);
+    }
+  };
+  hoarding(0, -19, 25.4, 0);
+  hoarding(-12.6, 0, 38, Math.PI / 2);
+  hoarding(12.6, 0, 38, Math.PI / 2);
+
+  const stands = new THREE.Mesh(mergeGeometries(parts), toon({ vertexColors: true }));
+  stands.castShadow = true;
+  return stands;
 }

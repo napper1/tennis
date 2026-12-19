@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { buildEnvironment } from './scene.js';
 import { createCamera, resizeCamera, updateCamera, createTracker, trackedPoints } from './camera.js';
 import { createCharacter, animateCharacter, startLunge } from './characters.js';
-import { Shadows, BallShadow, Particles, createChargeRing, createBounceMarker, MARKER_LIFE } from './effects.js';
+import { BallShadow, HitFlash, Particles, createChargeRing, createBounceMarker, MARKER_LIFE } from './effects.js';
 import { ShotAids } from './aids.js';
 import { PowerTrail } from './trail.js';
 import { toon, outline } from './toon.js';
@@ -21,6 +21,7 @@ export class View {
     this.cfg = cfg;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.shadowMap.enabled = true;
     this.scene = new THREE.Scene();
     this.camera = createCamera();
     this.tracker = createTracker();
@@ -36,11 +37,11 @@ export class View {
       toon({ color: '#e4ff3a', emissive: '#4a5500' }),
     ), 0.03);
     this.scene.add(this.ball);
-    this.shadows = new Shadows(this.scene, 2);
     this.ballShadow = new BallShadow(this.scene, cfg.ball.visualRadius);
     // Lifts the oversized drawn ball so it sits on the court instead of sinking into it.
     this.ballLift = cfg.ball.visualRadius - cfg.ball.radius;
     this.particles = new Particles(this.scene);
+    this.flash = new HitFlash(this.scene);
     this.chargeRing = createChargeRing(this.scene);
     this.marker = createBounceMarker(this.scene);
     this.aids = new ShotAids(this.scene, cfg);
@@ -65,15 +66,18 @@ export class View {
         const perfect = e.rating === 'perfect';
         if (e.shot === 'smash') {
           this.particles.burst(e.x, e.y, e.z, 40, '#ff4fa3', 6);
+          this.flash.pop(e.x, e.y, e.z, 3, '#ff4fa3');
           this.shake = this.cfg.smash.shake;
         } else {
           this.particles.burst(e.x, e.y, e.z, perfect ? 26 : 7, perfect ? '#d4f03c' : '#fbf6ea', perfect ? 4.5 : 2.5);
+          this.flash.pop(e.x, e.y, e.z, perfect ? 2.2 : 1.3, perfect ? '#d4f03c' : '#fbf6ea');
         }
         this.trail.onHit(e);
         // A dive moves the player for real, so it needs no drawn step.
         if (e.rating !== 'dive') startLunge(this.characters[e.side], game.players[e.side], e.x, e.z);
       } else if (e.type === 'bounce' && e.phase === 'rally') {
         this.trail.onBounce();
+        this.particles.burst(e.x, 0.05, e.z, 6, '#d9f1f4', 1.6);
         this.marker.position.set(e.x, 0.02, e.z);
         this.marker.userData.life = MARKER_LIFE;
         this.marker.visible = true;
@@ -107,11 +111,8 @@ export class View {
       ctx.serving = game.isServing(side);
       const timeToBall = contactInfo(player, game.ball).tca;
       ctx.preparing = game.phase === 'rally' && game.rally.lastHitter !== side && timeToBall > 0 && timeToBall < PREPARE_TIME;
-      const root = this.characters[side].root;
       animateCharacter(this.characters[side], player, ctx);
-      this.shadows.set(side, root.position.x, root.position.z, 1.1);
     }
-    this.shadows.commit();
 
     const human = game.players[0];
     const ring = this.chargeRing;
@@ -126,6 +127,7 @@ export class View {
       this.marker.visible = this.marker.userData.life > 0;
     }
     this.particles.update(dt);
+    this.flash.update(dt);
     const tracked = game.phase === 'idle' || game.phase === 'matchOver' ? null : trackedPoints(this.tracker, game, dt);
     updateCamera(this.camera, tracked, dt);
     this.shakeCamera(dt);

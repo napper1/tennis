@@ -82,6 +82,11 @@ export function createCharacter(key) {
   racket.rotation.x = -0.4;
   racketArm.add(racket);
 
+  // Everything but the ink outlines throws a shadow.
+  root.traverse((object) => {
+    if (object.isMesh && object.material.side !== THREE.BackSide) object.castShadow = true;
+  });
+
   return {
     root,
     body,

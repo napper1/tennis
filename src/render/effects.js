@@ -1,40 +1,53 @@
-// Cheap effects: blob shadows (one instanced mesh), hit particles, charge ring, bounce marker.
+// Cheap effects: ball shadow, hit particles and flash, charge ring, bounce marker.
 import * as THREE from 'three';
 
 export const MARKER_LIFE = 0.8;
 
-function radialTexture() {
+const FLASH_LIFE = 0.16;
+
+function starTexture() {
+  const size = 128;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 64;
+  canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d');
-  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, 'rgba(0,0,0,0.55)');
-  g.addColorStop(0.6, 'rgba(0,0,0,0.3)');
-  g.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 64);
+  ctx.translate(size / 2, size / 2);
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  const spikes = 8;
+  for (let i = 0; i < spikes * 2; i++) {
+    const radius = i % 2 ? size * 0.16 : size * 0.48;
+    const angle = (i / spikes) * Math.PI;
+    ctx.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
+  }
+  ctx.fill();
   return new THREE.CanvasTexture(canvas);
 }
 
-export class Shadows {
-  constructor(scene, count) {
-    const geometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    const material = new THREE.MeshBasicMaterial({ map: radialTexture(), transparent: true, depthWrite: false });
-    this.mesh = new THREE.InstancedMesh(geometry, material, count);
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 1;
-    this.matrix = new THREE.Matrix4();
-    scene.add(this.mesh);
+// A starburst that pops at the point of contact and is gone in a few frames.
+export class HitFlash {
+  constructor(scene) {
+    this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: starTexture(), transparent: true, depthWrite: false }));
+    this.sprite.visible = false;
+    this.life = 0;
+    this.size = 1;
+    scene.add(this.sprite);
   }
 
-  set(index, x, z, size) {
-    this.matrix.makeScale(size, 1, size).setPosition(x, 0.015, z);
-    this.mesh.setMatrixAt(index, this.matrix);
+  pop(x, y, z, size, color) {
+    this.sprite.position.set(x, y, z);
+    this.sprite.material.color.set(color);
+    this.sprite.material.rotation = Math.random() * Math.PI;
+    this.size = size;
+    this.life = FLASH_LIFE;
   }
 
-  // Uploads all matrices set this frame in one go.
-  commit() {
-    this.mesh.instanceMatrix.needsUpdate = true;
+  update(dt) {
+    this.sprite.visible = this.life > 0;
+    if (this.life <= 0) return;
+    const age = 1 - this.life / FLASH_LIFE;
+    this.sprite.scale.setScalar(this.size * (0.5 + 0.5 * age));
+    this.sprite.material.opacity = 1 - age * age;
+    this.life -= dt;
   }
 }
 
