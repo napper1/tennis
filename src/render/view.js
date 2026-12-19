@@ -5,6 +5,7 @@ import { createCamera, resizeCamera, updateCamera } from './camera.js';
 import { createCharacter, animateCharacter } from './characters.js';
 import { Shadows, BallShadow, Particles, createChargeRing, createBounceMarker, MARKER_LIFE } from './effects.js';
 import { ShotAids } from './aids.js';
+import { PowerTrail } from './trail.js';
 import { sideDir } from '../court.js';
 
 const { lerp } = THREE.MathUtils;
@@ -34,6 +35,7 @@ export class View {
     this.chargeRing = createChargeRing(this.scene);
     this.marker = createBounceMarker(this.scene);
     this.aids = new ShotAids(this.scene, cfg);
+    this.trail = new PowerTrail(this.scene, cfg.ball.visualRadius);
     this.time = 0;
     this.tmp = new THREE.Vector3();
     this.animContext = {};
@@ -52,7 +54,9 @@ export class View {
       if (e.type === 'hit') {
         const perfect = e.rating === 'perfect';
         this.particles.burst(e.x, e.y, e.z, perfect ? 26 : 7, perfect ? '#d4f03c' : '#fbf6ea', perfect ? 4.5 : 2.5);
+        this.trail.onHit(e);
       } else if (e.type === 'bounce' && e.phase === 'rally') {
+        this.trail.onBounce();
         this.marker.position.set(e.x, 0.02, e.z);
         this.marker.userData.life = MARKER_LIFE;
         this.marker.visible = true;
@@ -71,6 +75,7 @@ export class View {
     this.ball.visible = game.phase !== 'idle';
     this.ballShadow.set(bx, by, bz, game.phase !== 'idle');
     this.aids.update(game, dt);
+    this.trail.update(game, bx, by, bz, dt);
 
     const ctx = this.animContext;
     Object.assign(ctx, { ballX: bx, phase: game.phase, time: this.time, dt });

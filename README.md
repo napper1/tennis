@@ -29,6 +29,7 @@ To try it on a phone, open the "Network" URL that `npm run dev` prints, with the
 ### Reading the ball
 
 - **Shadow:** the ball casts a solid, dark shadow so you can track it in the air (all difficulties).
+- **Power trail:** after every hit the ball leaves a trail. The harder the shot, the longer and thicker it is; soft shots leave none. White is flat, orange topspin, blue slice, and pink a charged or perfect power shot.
 - **Landing ring:** when the AI hits, an orange ring marks where the ball will bounce (Easy and Normal).
 - **Hitting spot:** a lime disc marks where the ball will be at about waist height after the bounce, the place to be to hit it (Easy only).
 
