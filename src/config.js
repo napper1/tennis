@@ -1,0 +1,104 @@
+// All tunable constants. Units: metres, seconds, m/s.
+export const CONFIG = {
+  dt: 1 / 120,
+  maxStepsPerFrame: 12,
+
+  court: {
+    halfLength: 11.885,
+    halfWidthSingles: 4.115,
+    halfWidthDoubles: 5.485,
+    serviceLine: 6.4,
+    netHeight: 0.914,
+    netHalfWidth: 6.4,
+  },
+
+  ball: {
+    radius: 0.05,
+    visualRadius: 0.11,
+    gravity: 9.81,
+    drag: 0.008,
+    topspinDown: 7.0,
+    sliceLift: 3.0,
+    curveAccel: 1.6,
+    restitution: 0.75,
+    topspinKick: 0.18,
+    sliceBounce: 0.72,
+    frictionFlat: 0.74,
+    frictionTopspin: 0.86,
+    frictionSlice: 0.62,
+    spinDecayOnBounce: 0.5,
+    rollSpeed: 0.6,
+  },
+
+  player: {
+    maxSpeed: 6.5,
+    accel: 14,
+    chargeSpeedFactor: 0.4,
+    chargeTime: 0.9,
+    swingRecovery: 0.25,
+    reach: 1.75,
+    idealDistance: 0.7,
+    minHitHeight: 0.08,
+    maxHitHeight: 2.6,
+    netGap: 0.6,
+    maxX: 7.5,
+    maxDepth: 17,
+  },
+
+  timing: {
+    perfectWindow: 0.05,
+    perfectWindowCharged: 0.025,
+    perfectSpeed: 1.1,
+    offSpeed: 0.85,
+    offDrift: 1.4,
+    baseAimError: 0.3,
+    offAimError: 0.6,
+    qualityAimError: 0.9,
+    slowmoDuration: 0.08,
+    slowmoScale: 0.25,
+  },
+
+  shots: {
+    flat: { speed: 22, spin: 0, depth: 9.2 },
+    topspin: { speed: 20, spin: 1, depth: 9.6 },
+    slice: { speed: 15.5, spin: -1, depth: 8.4 },
+    chargeSpeedBonus: 9,
+    aimGain: 2.4,
+    swipeGain: 2.6,
+    maxAimX: 3.6,
+    minNetClearance: 0.12,
+    launchHeightError: 0.25,
+  },
+
+  serve: {
+    tossHeight: 1.4,
+    tossSpeed: 5.6,
+    perfectWindow: 0.07,
+    hitWindow: 0.38,
+    minTossHeight: 1.1,
+    speeds: { flat: 25, topspin: 20, slice: 19 },
+    depth: 5.1,
+    xMin: 0.6,
+    xMax: 3.3,
+    serverX: 1.0,
+    behindBaseline: 0.4,
+    receiverX: 2.4,
+    receiverBehind: 1.2,
+  },
+
+  match: {
+    gamesToWin: 3,
+    pointPause: 1.6,
+    faultPause: 0.9,
+    aiServeDelay: 0.7,
+  },
+
+  // AI tuning. `speed` scales player.maxSpeed; aimError is target scatter (m, sd).
+  difficulty: {
+    easy: { reaction: 0.34, speed: 0.78, aimError: 0.95, timingSd: 0.075, variety: 0.2, openCourt: 0.15, serveError: 0.9 },
+    normal: { reaction: 0.22, speed: 0.9, aimError: 0.7, timingSd: 0.05, variety: 0.45, openCourt: 0.4, serveError: 0.6 },
+    hard: { reaction: 0.13, speed: 1.0, aimError: 0.5, timingSd: 0.03, variety: 0.75, openCourt: 0.7, serveError: 0.45 },
+  },
+  // Scripted "competent" human stand-in used by tests and the simulation.
+  competent: { reaction: 0.2, speed: 1.0, aimError: 0.7, timingSd: 0.05, variety: 0.4, openCourt: 0.4, serveError: 0.6 },
+};
