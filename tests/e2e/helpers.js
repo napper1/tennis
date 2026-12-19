@@ -2,7 +2,10 @@
 export function collectConsole(page) {
   const problems = [];
   page.on('console', (msg) => {
-    if (msg.type() === 'error' || msg.type() === 'warning') problems.push(`${msg.type()}: ${msg.text()}`);
+    if (msg.type() !== 'error' && msg.type() !== 'warning') return;
+    // Software WebGL (SwiftShader) logs driver performance notes that aren't problems with the game.
+    if (msg.text().includes('GL Driver Message')) return;
+    problems.push(`${msg.type()}: ${msg.text()}`);
   });
   page.on('pageerror', (err) => problems.push(`pageerror: ${err.message}`));
   return problems;

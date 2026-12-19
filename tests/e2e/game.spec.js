@@ -110,6 +110,7 @@ test.describe('Rally Pop', () => {
   });
 
   test('a full match can be played with touch controls only', async ({ page }) => {
+    test.skip(!!process.env.CI, 'Takes several minutes; run it locally with npm run test:e2e.');
     test.setTimeout(330_000);
     await startMatch(page);
     await freeze(page);

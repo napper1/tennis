@@ -34,7 +34,9 @@ npm run test:e2e         # Playwright e2e (mobile landscape profile with touch),
 npm run sim -- 800 --write   # headless AI-vs-AI simulation, writes docs/sim-report.md
 ```
 
-The e2e tests start their own Vite server on port 5199. They use your installed **Google Chrome** (`channel: 'chrome'`), because Playwright's downloaded Chromium build can crash on recent macOS. To use Playwright's bundled Chromium instead, run `npx playwright install chromium` and then `PW_CHANNEL= npm run test:e2e`. Chrome is launched with SwiftShader flags (`--use-angle=swiftshader --enable-unsafe-swiftshader`) so WebGL works headless on machines with no GPU.
+The e2e tests start their own Vite server on port 5199. They use your installed **Google Chrome** (`channel: 'chrome'`), because Playwright's downloaded Chromium build can crash on recent macOS. To use Playwright's bundled Chromium instead, run `npx playwright install chromium` and then `PW_CHANNEL= npm run test:e2e`. On a machine with no GPU, set `PW_SOFTWARE_GL=1` to launch the browser with SwiftShader software WebGL, and `PERF_SKIP_FPS=1` to skip the 60 fps check (draw calls and triangles are still checked).
+
+GitHub Actions (`.github/workflows/tests.yml`) runs the unit tests, simulation and build, then the e2e suite in Playwright's Chromium with both of those set, on every pull request and push to `main`. CI skips the full touch-only match test, which takes several minutes; run it locally before merging changes to input or match flow.
 
 Outputs:
 

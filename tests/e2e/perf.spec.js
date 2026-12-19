@@ -26,5 +26,5 @@ test('performance: frame time, draw calls and triangles', async ({ page }) => {
   writeFileSync('docs/perf-report.md', report);
   expect(result.drawCalls).toBeLessThan(100);
   expect(result.triangles).toBeLessThan(100_000);
-  expect(result.avgFrameMs).toBeLessThan(1000 / 55);
+  if (!process.env.PERF_SKIP_FPS) expect(result.avgFrameMs).toBeLessThan(1000 / 55);
 });
