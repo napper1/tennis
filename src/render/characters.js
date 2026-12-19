@@ -248,8 +248,9 @@ function poseCharacter(c, player, ctx, speed, dive) {
 
 function poseSwing(c, t, type) {
   const full = 1 - (1 - t) ** 2;
-  const ease = type === 'serve' ? full : CONTACT_POINT + (1 - CONTACT_POINT) * full;
-  if (type === 'serve') {
+  const overhead = type === 'serve' || type === 'smash';
+  const ease = overhead ? full : CONTACT_POINT + (1 - CONTACT_POINT) * full;
+  if (overhead) {
     c.racketArm.rotation.set(-2.9 + ease * 3.6, 0, 0);
     c.torso.rotation.x = 0.1 + ease * 0.3;
     return;

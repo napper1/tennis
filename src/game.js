@@ -5,7 +5,7 @@ import { createBall, cloneBall, stepBall } from './physics.js';
 import { isInCourt, isInServiceBox, serveLayout, sideDir } from './court.js';
 import { newScore, awardPoint, isDeuceCourt } from './scoring.js';
 import {
-  createPlayer, placePlayer, movePlayer, contactInfo, rateContact, canDive, startDive, computeShot, computeServe, tossApexTime,
+  createPlayer, placePlayer, movePlayer, contactInfo, rateContact, canDive, startDive, isSmash, computeShot, computeServe, tossApexTime,
 } from './player.js';
 import { AIController } from './ai.js';
 import { clamp } from './utils.js';
@@ -103,7 +103,7 @@ export class Game {
       p.diveTime = 99;
     }
     this.controllers.forEach((c) => c?.reset());
-    this.rally = { lastHitter: -1, bounces: 0, isServe: false, shots: 0, hitId: 0, hitTime: 0 };
+    this.rally = { lastHitter: -1, bounces: 0, isServe: false, shots: 0, hitId: 0, hitTime: 0, shotType: null };
     this.tossTime = 0;
     this.phaseTimer = 0;
     this.phase = 'serve';
@@ -228,7 +228,7 @@ export class Game {
     const window = V.perfectWindow * (1 - 0.5 * swing.power);
     const rating = Math.abs(offset) <= window ? 'perfect' : offset < 0 ? 'early' : 'late';
     const shot = computeServe(p, this.ball, swing, rating, this.serveLayout.boxSign, this.cfg, this.rng, swing.aim);
-    this.launch(shot, side, true);
+    this.launch(shot, side, true, swing.type);
     this.emitHit(p, side, swing, rating);
   }
 
@@ -245,12 +245,15 @@ export class Game {
       if (ballIsMine && contact.dist < 5) this.emitRating(side, 'miss');
       return;
     }
-    const shot = computeShot(p, this.ball, swing, contact, rating, this.cfg, this.rng, swing.aim);
-    this.launch(shot, side, false);
-    this.emitHit(p, side, swing, rating);
+    const type = rating !== 'dive' && isSmash(p, contact, this.cfg) ? 'smash' : swing.type;
+    const stroke = { ...swing, type };
+    p.swingType = type;
+    const shot = computeShot(p, this.ball, stroke, contact, rating, this.cfg, this.rng, swing.aim);
+    this.launch(shot, side, false, type);
+    this.emitHit(p, side, stroke, rating);
   }
 
-  launch(shot, side, isServe) {
+  launch(shot, side, isServe, shotType = 'flat') {
     Object.assign(this.ball, { vx: shot.vx, vy: shot.vy, vz: shot.vz, spin: shot.spin, curve: shot.curve });
     this.phase = 'rally';
     this.rally.lastHitter = side;
@@ -259,14 +262,20 @@ export class Game {
     this.rally.shots++;
     this.rally.hitId++;
     this.rally.hitTime = this.time;
+    this.rally.shotType = shotType;
+    if (shotType === 'float') this.stats.sitters++;
+    if (shotType === 'smash') this.stats.smashes++;
   }
 
   emitHit(p, side, swing, rating) {
     p.hitCount++;
     this.stats.ratings[rating] = (this.stats.ratings[rating] || 0) + 1;
-    if (rating === 'perfect' && side === 0 && !this.autoplay) this.slowmo = this.cfg.timing.slowmoDuration;
+    const smash = swing.type === 'smash';
+    if (side === 0 && !this.autoplay && (smash || rating === 'perfect')) {
+      this.slowmo = smash ? this.cfg.smash.slowmoDuration : this.cfg.timing.slowmoDuration;
+    }
     this.emit({ type: 'hit', side, rating, shot: swing.type, power: swing.power, x: this.ball.x, y: this.ball.y, z: this.ball.z });
-    this.emitRating(side, rating);
+    this.emitRating(side, smash && rating === 'perfect' ? 'smash' : rating);
   }
 
   emitRating(side, rating) {
@@ -338,11 +347,13 @@ export class Game {
     if (reason === 'ace') s.aces++;
     if (reason === 'net') s.netFaults++;
     if (reason === 'out') s.outs++;
+    const smashWinner = this.rally.shotType === 'smash' && winner === this.rally.lastHitter;
+    if (smashWinner) s.smashWinners++;
     s.log.push({ winner, reason, shots: this.rally.shots, server: before.server });
     this.players[winner].pose = 'celebrate';
     this.players[1 - winner].pose = 'sad';
     this.players.forEach((p) => { p.poseTime = 0; });
-    this.emit({ type: 'point', winner, reason, gameWon: this.score.games[winner] !== before.games[winner] });
+    this.emit({ type: 'point', winner, reason, smash: smashWinner, gameWon: this.score.games[winner] !== before.games[winner] });
     this.phase = 'pointOver';
     this.phaseTimer = this.cfg.match.pointPause;
   }
@@ -424,7 +435,8 @@ export class Game {
 
 export function createStats() {
   return {
-    points: 0, pointsWon: [0, 0], rallyShots: 0, aces: 0, faults: 0, doubleFaults: 0, netFaults: 0, outs: 0, ratings: {}, log: [],
+    points: 0, pointsWon: [0, 0], rallyShots: 0, aces: 0, faults: 0, doubleFaults: 0, netFaults: 0, outs: 0,
+    sitters: 0, smashes: 0, smashWinners: 0, ratings: {}, log: [],
   };
 }
 

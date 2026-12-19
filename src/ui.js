@@ -2,7 +2,7 @@
 import { pointLabels } from './scoring.js';
 
 const STORAGE = { difficulty: 'rallypop.difficulty', muted: 'rallypop.muted' };
-const RATING_TEXT = { perfect: 'Nice!', early: 'Early', late: 'Late', dive: 'Dive!', miss: 'Miss' };
+const RATING_TEXT = { perfect: 'Nice!', smash: 'Smash!', early: 'Early', late: 'Late', dive: 'Dive!', miss: 'Miss' };
 const RATING_DURATION = 0.7;
 const REASON_TEXT = { out: 'Out', net: 'Net', ace: 'Ace!', 'double-fault': 'Double fault', winner: '', forced: '' };
 
@@ -141,8 +141,14 @@ export class UI {
     for (const e of events) {
       switch (e.type) {
         case 'hit':
-          this.sfx.play(e.rating === 'perfect' ? 'perfect' : 'hit', 0.6 + (e.power || 0) * 0.4);
-          if (e.rating === 'perfect' && e.side === 0) navigator.vibrate?.(25);
+          if (e.shot === 'smash') {
+            this.sfx.play('smash');
+            if (e.side === 0) navigator.vibrate?.(45);
+          } else {
+            this.sfx.play(e.rating === 'perfect' ? 'perfect' : 'hit', 0.6 + (e.power || 0) * 0.4);
+            if (e.rating === 'perfect' && e.side === 0) navigator.vibrate?.(25);
+          }
+          if (e.shot === 'float' && e.side === 1) this.call('Floater!');
           break;
         case 'rating':
           if (e.side === 0) this.popRating(e.rating);
@@ -162,7 +168,8 @@ export class UI {
           break;
         case 'point':
           this.sfx.play(e.winner === 0 ? 'point' : 'lose');
-          this.call(e.gameWon ? `Game ${e.winner === 0 ? 'Zip' : 'Bolt'}` : REASON_TEXT[e.reason] || '');
+          if (e.smash) this.sfx.play('cheer');
+          this.call(e.gameWon ? `Game ${e.winner === 0 ? 'Zip' : 'Bolt'}` : e.smash ? 'Put away!' : REASON_TEXT[e.reason] || '');
           break;
         case 'match':
           this.sfx.play(e.winner === 0 ? 'win' : 'lose');
@@ -243,7 +250,9 @@ export class UI {
     const game = this.game;
     let text = '';
     const early = game.stats.points < 2;
-    if (game.isServing(0)) text = game.phase === 'toss' ? 'Tap again at the top to serve' : 'Tap the right side to toss';
+    const floaterIncoming = game.phase === 'rally' && game.rally.shotType === 'float' && game.rally.lastHitter === 1;
+    if (floaterIncoming && game.stats.smashes < 3) text = 'Move under it and tap to smash';
+    else if (game.isServing(0)) text = game.phase === 'toss' ? 'Tap again at the top to serve' : 'Tap the right side to toss';
     else if (early && game.phase === 'serve') text = 'Drag on the left side to move';
     else if (early && game.phase === 'rally') text = 'Tap the right side as the ball arrives';
     const hint = this.el.hint;

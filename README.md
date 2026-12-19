@@ -23,6 +23,7 @@ To try it on a phone, open the "Network" URL that `npm run dev` prints, with the
 | Slice | Swipe down on the right half | E |
 | Power shot | Hold the right half, release (ring fills) | Hold Space, release |
 | Aim | Your position relative to the ball, plus horizontal swipe | Holding A/D while swinging |
+| Smash | Any swing at a ball above head height from inside the court | Same |
 | Serve | Slide left/right along the baseline (between the centre mark and the sideline), tap to toss, tap again near the top | Same |
 | Pause | Pause button (top right) | Esc or P |
 
@@ -32,6 +33,10 @@ To try it on a phone, open the "Network" URL that `npm run dev` prints, with the
 - **Power trail:** after every hit the ball leaves a trail. The harder the shot, the longer and thicker it is; soft shots leave none. White is flat, orange topspin, blue slice, and pink a charged or perfect power shot.
 - **Landing ring:** when the AI hits, an orange ring marks where the ball will bounce (Easy and Normal).
 - **Hitting spot:** a lime disc marks where the ball will be at about waist height after the bounce, the place to be to hit it (Easy only).
+
+### Attacking
+
+Bolt places comfortable balls well but struggles under pressure: when it has to run hard to reach the ball, or the ball is coming fast (a charged shot, a smash), its shot scatters and is likely to go out. Under heavy pressure it may instead float back a weak, high ball that lands short. A floater is called ("Floater!") and gets a pink landing ring and a pink spot showing where it will be at smash height, on every difficulty. Move in and swing at it above head height from inside the court to smash it: a fast, accurate overhead with slow motion, camera shake and a cheer if it wins the point.
 
 ## Test
 
@@ -47,7 +52,7 @@ GitHub Actions (`.github/workflows/tests.yml`) runs the unit tests, simulation a
 
 Outputs:
 
-- `docs/sim-report.md`: rally length, ace, double-fault and net-fault rates, and AI win rates by difficulty.
+- `docs/sim-report.md`: rally length, ace, double-fault and net-fault rates, floaters and smash winners, and AI win rates by difficulty.
 - `docs/perf-report.md`: average frame time, draw calls and triangles.
 - `docs/screenshots/`: title, rally, pause and match-over screens at 844x390, and the portrait rotate prompt at 390x844.
 
@@ -58,10 +63,12 @@ Every gameplay constant is in [`src/config.js`](src/config.js):
 - `ball`: gravity, drag, spin forces (`topspinDown`, `sliceLift`, `curveAccel`), bounce (`restitution`, `topspinKick`, `sliceBounce`, the `friction*` values).
 - `player`: speed, acceleration, reach, swing recovery, charge time.
 - `timing`: perfect windows, speed bonus or penalty, Early/Late drift, aim error, slow-motion.
-- `shots`: speed, spin and target depth for flat, topspin and slice, charge bonus, aim gains.
+- `shots`: speed, spin and target depth for flat, topspin, slice, the floater and the smash, charge bonus, aim gains.
+- `smash`: the height and depth from which a swing becomes a smash, and its slow motion and camera shake.
+- `pressure`: how spare time and ball speed turn into AI pressure, and when floaters start.
 - `serve`: toss, serve speeds and target area.
 - `assist`: which ball-reading aids each difficulty shows, and the hitting height used for the hitting spot.
-- `difficulty.easy|normal|hard`: AI reaction delay, speed (fraction of the player's), aim error, timing spread, shot variety and how often it aims at the open court.
+- `difficulty.easy|normal|hard`: AI reaction delay, speed (fraction of the player's), aim error when comfortable and extra error under pressure, chance of floating a ball under pressure, timing spread, shot variety and how often it aims at the open court.
 - `competent`: the scripted "competent player" used by tests and the simulation.
 
 After changing values, run `npm run sim -- 800` to check rally length and win rates, then `npm test`.
