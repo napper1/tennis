@@ -18,7 +18,7 @@ const BOTTOM = -0.95;
 const SIDE = 0.94;
 
 // In play the camera gets this much closer than the overview when the action is near the human.
-const CLOSEST = 0.46;
+const CLOSEST = 0.62;
 // Where spare screen height goes: 0 keeps the tracked points at the bottom, 1 at the top.
 const TRACK_BIAS = 0.03;
 const MAX_PAN_X = 2.6;
