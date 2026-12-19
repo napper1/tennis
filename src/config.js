@@ -14,7 +14,8 @@ export const CONFIG = {
 
   ball: {
     radius: 0.05,
-    visualRadius: 0.13,
+    // Drawn larger than real so it reads on a phone screen; physics use `radius`.
+    visualRadius: 0.18,
     gravity: 9.81,
     drag: 0.008,
     topspinDown: 7.0,

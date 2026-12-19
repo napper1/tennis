@@ -30,7 +30,9 @@ export class View {
     );
     this.scene.add(this.ball);
     this.shadows = new Shadows(this.scene, 2);
-    this.ballShadow = new BallShadow(this.scene);
+    this.ballShadow = new BallShadow(this.scene, cfg.ball.visualRadius);
+    // Lifts the oversized drawn ball so it sits on the court instead of sinking into it.
+    this.ballLift = cfg.ball.visualRadius - cfg.ball.radius;
     this.particles = new Particles(this.scene);
     this.chargeRing = createChargeRing(this.scene);
     this.marker = createBounceMarker(this.scene);
@@ -69,7 +71,7 @@ export class View {
     const b = game.ball;
     const pb = game.prevBall;
     const bx = lerp(pb.x, b.x, alpha);
-    const by = lerp(pb.y, b.y, alpha);
+    const by = lerp(pb.y, b.y, alpha) + this.ballLift;
     const bz = lerp(pb.z, b.z, alpha);
     this.ball.position.set(bx, by, bz);
     this.ball.visible = game.phase !== 'idle';
