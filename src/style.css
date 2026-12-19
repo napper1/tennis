@@ -56,7 +56,9 @@ button {
   font-size: 14px;
   line-height: 1.25;
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+  transition: opacity 0.25s;
 }
+#scoreboard.live { opacity: 0; }
 #scoreboard .row { display: grid; grid-template-columns: 10px 44px 22px 32px; align-items: center; gap: 4px; }
 #scoreboard .dot { width: 8px; height: 8px; border-radius: 50%; }
 #scoreboard .near .dot { background: var(--orange); }

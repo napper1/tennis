@@ -34,7 +34,7 @@ describe('follow camera', () => {
   it('moves in close when the ball is coming to the human', () => {
     const wide = settledCamera(844, 390, [...humanAtBaseline, ...ballNearHuman, ...aiAtFarBaseline]);
     const close = settledCamera(844, 390, [...humanAtBaseline, ...ballNearHuman]);
-    expect(close.userData.distance).toBeLessThan(wide.userData.distance * 0.7);
+    expect(close.userData.distance).toBeLessThan(wide.userData.distance * 0.9);
   });
 
   it('shows the whole court when nothing is tracked', () => {

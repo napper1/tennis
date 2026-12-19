@@ -21,7 +21,7 @@ function frame(now) {
   last = now;
   const alpha = game.advance(dt);
   const events = game.drainEvents();
-  view.handleEvents(events);
+  view.handleEvents(events, game);
   ui.handleEvents(events);
   view.render(game, alpha, dt);
   ui.update(dt);

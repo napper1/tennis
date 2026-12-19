@@ -218,7 +218,7 @@ export class Game {
 
   hitServe(p, side, swing) {
     const V = this.cfg.serve;
-    const offset = this.tossTime - tossApexTime(this.cfg);
+    const offset = this.tossTime - (swing.lead || 0) - tossApexTime(this.cfg);
     if (Math.abs(offset) > V.hitWindow) {
       this.emitRating(side, 'miss');
       return;
@@ -234,7 +234,7 @@ export class Game {
     const contact = contactInfo(p, this.ball);
     const ballIsMine = this.rally.lastHitter !== side && Math.sign(this.ball.z) === sideDir(side);
     const legal = ballIsMine && !(this.rally.isServe && this.rally.bounces === 0);
-    const rating = legal ? rateContact(contact, swing.power, this.cfg) : 'miss';
+    const rating = legal ? rateContact(contact, swing.power, this.cfg, swing.lead) : 'miss';
     if (rating === 'miss') {
       if (ballIsMine && contact.dist < 5) this.emitRating(side, 'miss');
       return;

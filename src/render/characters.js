@@ -73,6 +73,11 @@ export function createCharacter(key) {
     racketArm,
     tossArm: arms[1],
     look,
+    // Joints eased toward their pose each frame; the legs come first and follow faster.
+    joints: [...legs, torso, head, ...arms],
+    shown: null,
+    yaw: null,
+    lunge: { x: 0, z: 0, time: 99 },
     runPhase: 0,
     lastSwingCount: 0,
     swingSide: 1,
@@ -98,23 +103,87 @@ function hairGeometry(look) {
 }
 
 const SWING_DURATION = 0.34;
+// Fraction of the stroke already done at contact: the swing is triggered at contact, so it starts there.
+const CONTACT_POINT = 0.15;
+const LUNGE_DURATION = 0.32;
+const LUNGE_PEAK = 0.2;
+const ARM_REACH = 0.75;
+const MAX_LUNGE = 1.0;
+// Ground covered (m) by one full run cycle, so the feet keep pace with the court.
+const CYCLE_LENGTH = 2.6;
+const POSE_RATE = 16;
+const SNAP_RATE = 70;
+const SNAP_TIME = 0.07;
+const LEG_RATE = 40;
+const TURN_RATE = 12;
+const MAX_TURN = 1.0;
+
+// Makes the character step out to a ball it hit from beyond arm's length, then recover.
+export function startLunge(c, player, ballX, ballZ) {
+  const dx = ballX - player.x;
+  const dz = ballZ - player.z;
+  const distance = Math.hypot(dx, dz);
+  const step = THREE.MathUtils.clamp(distance - ARM_REACH, 0, MAX_LUNGE) / (distance || 1);
+  c.lunge = { x: dx * step, z: dz * step, time: 0 };
+}
+
+function lungeAmount(time) {
+  const t = time / LUNGE_DURATION;
+  if (t >= 1) return 0;
+  if (t < LUNGE_PEAK) return t / LUNGE_PEAK;
+  return 1 - THREE.MathUtils.smoothstep(t, LUNGE_PEAK, 1);
+}
 
 // Poses the character for this frame. `facing` is +1 when facing +z (far player), -1 when facing -z.
 export function animateCharacter(c, player, ctx) {
-  const { x, z, facing, ballX, phase, serving, time, dt } = ctx;
-  c.root.position.set(x, 0, z);
-  const speed = Math.hypot(player.vx, player.vz);
+  const { x, z, facing, dt } = ctx;
+  c.lunge.time += dt;
+  const reach = lungeAmount(c.lunge.time);
+  c.root.position.set(x + c.lunge.x * reach, 0, z + c.lunge.z * reach);
 
-  if (player.swingCount !== c.lastSwingCount) {
-    c.lastSwingCount = player.swingCount;
-    // Forehand when the ball is on the character's right-hand side.
+  // Turn into the run, up to MAX_TURN, and backpedal instead of turning away from the net.
+  const speed = Math.hypot(player.vx, player.vz);
+  const forward = player.vz * facing;
+  const sideways = player.vx * facing;
+  const turn = THREE.MathUtils.clamp(Math.atan2(sideways, Math.abs(forward) + 2), -MAX_TURN, MAX_TURN) * Math.min(1, speed / 3);
+  c.yaw ??= turn;
+  c.yaw += (turn - c.yaw) * (1 - Math.exp(-TURN_RATE * dt));
+  c.root.rotation.y = (facing > 0 ? 0 : Math.PI) + c.yaw;
+  const backpedal = forward < -Math.abs(sideways);
+  c.runPhase += dt * speed * ((Math.PI * 2) / CYCLE_LENGTH) * (backpedal ? -1 : 1);
+
+  poseCharacter(c, player, ctx, speed);
+  blendPose(c, player.swingTime < SNAP_TIME ? SNAP_RATE : POSE_RATE, dt);
+}
+
+// Eases every joint from where it was drawn last frame toward this frame's pose.
+function blendPose(c, rate, dt) {
+  c.shown ??= c.joints.map((joint) => joint.rotation.clone());
+  const blend = 1 - Math.exp(-rate * dt);
+  const legBlend = 1 - Math.exp(-LEG_RATE * dt);
+  c.joints.forEach((joint, i) => {
+    const shown = c.shown[i];
+    const amount = i < c.legs.length ? legBlend : blend;
+    shown.x += (joint.rotation.x - shown.x) * amount;
+    shown.y += (joint.rotation.y - shown.y) * amount;
+    shown.z += (joint.rotation.z - shown.z) * amount;
+    joint.rotation.set(shown.x, shown.y, shown.z);
+  });
+}
+
+function poseCharacter(c, player, ctx, speed) {
+  const { x, facing, ballX, phase, serving, time, preparing } = ctx;
+  const swinging = player.swingTime < SWING_DURATION;
+  const justSwung = player.swingCount !== c.lastSwingCount;
+  c.lastSwingCount = player.swingCount;
+  // Forehand when the ball is on the character's right-hand side. Fixed once the swing starts.
+  if (justSwung || (!swinging && (preparing || player.charging) && Math.abs(ballX - x) > 0.2)) {
     c.swingSide = (facing < 0 ? ballX >= x : ballX <= x) ? 1 : -1;
   }
 
   // Reset to a ready stance.
   const crouch = player.charging ? 0.12 : 0.05;
   c.body.position.y = -crouch * c.look.scale;
-  c.body.rotation.set(0, 0, 0);
   c.torso.rotation.set(0.12, 0, 0);
   c.head.rotation.set(0, 0, 0);
   c.legs[0].rotation.set(0, 0, 0);
@@ -122,11 +191,7 @@ export function animateCharacter(c, player, ctx) {
   c.arms[0].rotation.set(-0.5, 0, -0.25);
   c.arms[1].rotation.set(-0.5, 0, 0.25);
 
-  const lateral = THREE.MathUtils.clamp((player.vx * facing) / 6, -1, 1);
-  c.root.rotation.y = (facing > 0 ? 0 : Math.PI) + lateral * 0.5;
-
   if (speed > 0.3) {
-    c.runPhase += dt * (4 + speed * 1.6);
     const amount = Math.min(1, speed / 4);
     const swing = Math.sin(c.runPhase) * 0.9 * amount;
     c.legs[0].rotation.x = swing;
@@ -142,16 +207,23 @@ export function animateCharacter(c, player, ctx) {
 
   if (serving) return poseServe(c, phase === 'toss');
 
-  if (player.swingTime < SWING_DURATION) return poseSwing(c, player.swingTime / SWING_DURATION, player.swingType);
+  if (swinging) return poseSwing(c, player.swingTime / SWING_DURATION, player.swingType);
 
   if (player.charging) {
     c.racketArm.rotation.set(-1.0, -1.6 * c.swingSide, 0);
     c.torso.rotation.y = 0.5 * c.swingSide;
+    return;
+  }
+  // Racket drawn back as the ball arrives, so the swing starts from a wind-up.
+  if (preparing) {
+    c.racketArm.rotation.set(-1.35, c.swingSide > 0 ? -2.7 : 2.6, 0);
+    c.torso.rotation.y = -0.6 * c.swingSide;
   }
 }
 
 function poseSwing(c, t, type) {
-  const ease = 1 - (1 - t) ** 2;
+  const full = 1 - (1 - t) ** 2;
+  const ease = type === 'serve' ? full : CONTACT_POINT + (1 - CONTACT_POINT) * full;
   if (type === 'serve') {
     c.racketArm.rotation.set(-2.9 + ease * 3.6, 0, 0);
     c.torso.rotation.x = 0.1 + ease * 0.3;

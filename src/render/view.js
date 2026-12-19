@@ -1,14 +1,17 @@
 // Ties the renderer, scene and entity visuals to the game state.
 import * as THREE from 'three';
 import { buildEnvironment } from './scene.js';
-import { createCamera, resizeCamera, updateCamera, trackedPoints } from './camera.js';
-import { createCharacter, animateCharacter } from './characters.js';
+import { createCamera, resizeCamera, updateCamera, createTracker, trackedPoints } from './camera.js';
+import { createCharacter, animateCharacter, startLunge } from './characters.js';
 import { Shadows, BallShadow, Particles, createChargeRing, createBounceMarker, MARKER_LIFE } from './effects.js';
 import { ShotAids } from './aids.js';
 import { PowerTrail } from './trail.js';
 import { sideDir } from '../court.js';
+import { contactInfo } from '../player.js';
 
 const { lerp } = THREE.MathUtils;
+// How long before the ball arrives (s) a player draws the racket back.
+const PREPARE_TIME = 0.45;
 
 export class View {
   constructor(canvas, cfg) {
@@ -17,6 +20,7 @@ export class View {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.scene = new THREE.Scene();
     this.camera = createCamera();
+    this.tracker = createTracker();
     buildEnvironment(this.scene, cfg.court);
 
     this.characters = ['zip', 'bolt'].map((key) => {
@@ -51,12 +55,13 @@ export class View {
     resizeCamera(this.camera, width, height);
   }
 
-  handleEvents(events) {
+  handleEvents(events, game) {
     for (const e of events) {
       if (e.type === 'hit') {
         const perfect = e.rating === 'perfect';
         this.particles.burst(e.x, e.y, e.z, perfect ? 26 : 7, perfect ? '#d4f03c' : '#fbf6ea', perfect ? 4.5 : 2.5);
         this.trail.onHit(e);
+        startLunge(this.characters[e.side], game.players[e.side], e.x, e.z);
       } else if (e.type === 'bounce' && e.phase === 'rally') {
         this.trail.onBounce();
         this.marker.position.set(e.x, 0.02, e.z);
@@ -82,7 +87,7 @@ export class View {
     this.trail.update(game, bx, by, bz, dt);
 
     const ctx = this.animContext;
-    Object.assign(ctx, { ballX: bx, phase: game.phase, time: this.time, dt });
+    Object.assign(ctx, { ballX: bx, phase: game.phase, time: this.time, dt: game.paused ? 0 : dt });
     for (let side = 0; side < 2; side++) {
       const player = game.players[side];
       const prev = game.prevPlayers[side];
@@ -90,8 +95,11 @@ export class View {
       ctx.z = lerp(prev.z, player.z, alpha);
       ctx.facing = -sideDir(side);
       ctx.serving = game.isServing(side);
+      const timeToBall = contactInfo(player, game.ball).tca;
+      ctx.preparing = game.phase === 'rally' && game.rally.lastHitter !== side && timeToBall > 0 && timeToBall < PREPARE_TIME;
+      const root = this.characters[side].root;
       animateCharacter(this.characters[side], player, ctx);
-      this.shadows.set(side, ctx.x, ctx.z, 1.1);
+      this.shadows.set(side, root.position.x, root.position.z, 1.1);
     }
     this.shadows.commit();
 
@@ -108,7 +116,7 @@ export class View {
       this.marker.visible = this.marker.userData.life > 0;
     }
     this.particles.update(dt);
-    const tracked = game.phase === 'idle' || game.phase === 'matchOver' ? null : trackedPoints(game, game.ball);
+    const tracked = game.phase === 'idle' || game.phase === 'matchOver' ? null : trackedPoints(this.tracker, game, dt);
     updateCamera(this.camera, tracked, dt);
     this.renderer.render(this.scene, this.camera);
   }

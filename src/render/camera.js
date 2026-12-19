@@ -18,17 +18,21 @@ const BOTTOM = -0.95;
 const SIDE = 0.94;
 
 // In play the camera gets this much closer than the overview when the action is near the human.
-const CLOSEST = 0.62;
+const CLOSEST = 0.8;
 // Where spare screen height goes: 0 keeps the tracked points at the bottom, 1 at the top.
 const TRACK_BIAS = 0.03;
 const MAX_PAN_X = 2.6;
-// How far ahead (s) the camera looks along the ball's flight.
-const LEAD_TIME = 0.35;
 // Once the AI's shot is past this z the AI drops out of frame and the camera closes in on the human.
 const INCOMING_Z = -3;
-const PAN_RATE = 6;
-const ZOOM_IN_RATE = 3.2;
-const ZOOM_OUT_RATE = 6;
+// The human can move this far (m) from where the camera last settled before the framing changes.
+const DEAD_ZONE = 0.5;
+// Space always kept above the ball, so ordinary bounces don't move the camera; only lobs do.
+const HEADROOM = 2.3;
+const AI_FADE_TIME = 0.6;
+// Spring settle times (s). Zooming out is quicker so the ball never leaves the screen.
+const PAN_TIME = 0.3;
+const ZOOM_IN_TIME = 0.45;
+const ZOOM_OUT_TIME = 0.2;
 
 function pitchFor(aspect) {
   const t = clamp((aspect - SQUARE.aspect) / (WIDE.aspect - SQUARE.aspect), 0, 1);
@@ -82,26 +86,37 @@ export function frame(points, x, lens, minDistance, maxDistance, bias) {
   return { x, z: aimAt(points, x, far, lens, bias), distance: far };
 }
 
-// What the camera must keep in view: the human always, the ball and where it's heading, and the AI unless its shot is on its way to the human.
-export function trackedPoints(game, ball) {
+export function createTracker() {
+  return { anchor: null, aiWeight: 1 };
+}
+
+// What the camera must keep in view: the area around the human, the ball, and the AI unless its shot is on its way to the human.
+// Every point moves continuously, so the framing never jumps mid-rally.
+export function trackedPoints(tracker, game, dt) {
   const human = game.players[0];
   const ai = game.players[1];
-  const points = [
-    { x: human.x, y: 0, z: human.z + 0.6 },
-    { x: human.x, y: 2.1, z: human.z },
-  ];
+  const ball = game.ball;
+
+  tracker.anchor ??= { x: human.x, z: human.z };
+  const anchor = tracker.anchor;
+  anchor.x = clamp(anchor.x, human.x - DEAD_ZONE, human.x + DEAD_ZONE);
+  anchor.z = clamp(anchor.z, human.z - DEAD_ZONE, human.z + DEAD_ZONE);
+  const points = [];
+  for (const x of [anchor.x - DEAD_ZONE, anchor.x + DEAD_ZONE]) {
+    points.push({ x, y: 0, z: anchor.z + DEAD_ZONE + 0.6 }, { x, y: 2.1, z: anchor.z - DEAD_ZONE });
+  }
+
   const ballX = clamp(ball.x, -9, 9);
   const ballZ = clamp(ball.z, -16, 17);
-  points.push({ x: ballX, y: Math.min(ball.y, 6), z: ballZ }, { x: ballX, y: 0, z: ballZ });
-  if (game.phase === 'rally') {
-    points.push({
-      x: clamp(ball.x + ball.vx * LEAD_TIME, -9, 9),
-      y: 0,
-      z: clamp(ball.z + ball.vz * LEAD_TIME, -16, 17),
-    });
-  }
+  points.push({ x: ballX, y: clamp(ball.y, HEADROOM, 6), z: ballZ }, { x: ballX, y: 0, z: ballZ });
+
+  // The AI fades out of the framing by sliding its points onto the ball's.
   const incoming = game.phase === 'rally' && game.rally.lastHitter === 1 && ball.z > INCOMING_Z;
-  if (!incoming) points.push({ x: ai.x, y: 0, z: ai.z }, { x: ai.x, y: 2.3, z: ai.z });
+  tracker.aiWeight = clamp(tracker.aiWeight + (incoming ? -dt : dt) / AI_FADE_TIME, 0, 1);
+  const weight = THREE.MathUtils.smoothstep(tracker.aiWeight, 0, 1);
+  const aiX = THREE.MathUtils.lerp(ballX, ai.x, weight);
+  const aiZ = THREE.MathUtils.lerp(ballZ, ai.z, weight);
+  points.push({ x: aiX, y: 0, z: aiZ }, { x: aiX, y: HEADROOM, z: aiZ });
   return points;
 }
 
@@ -120,7 +135,7 @@ function place(camera) {
 export function createCamera() {
   const camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.5, 200);
   resizeCamera(camera, 16, 9);
-  Object.assign(camera.userData, camera.userData.overview);
+  Object.assign(camera.userData, camera.userData.overview, { speedX: 0, speedZ: 0, speedDistance: 0 });
   place(camera);
   return camera;
 }
@@ -137,17 +152,26 @@ export function resizeCamera(camera, width, height) {
   place(camera);
 }
 
-// Pans and zooms toward the closest framing of the points (null = overview), easing so it never jumps.
+// Critically damped spring: reaches the target in about `time` seconds without overshoot or sudden speed changes.
+function spring(data, key, speedKey, target, time, dt) {
+  const omega = 2 / time;
+  const x = omega * dt;
+  const decay = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+  const offset = data[key] - target;
+  const push = (data[speedKey] + omega * offset) * dt;
+  data[speedKey] = (data[speedKey] - omega * push) * decay;
+  data[key] = target + (offset + push) * decay;
+}
+
+// Pans and zooms toward the closest framing of the points (null = overview).
 export function updateCamera(camera, points, dt) {
   const data = camera.userData;
   const { overview, lens } = data;
   const goal = points
     ? frame(points, panFor(points), lens, overview.distance * CLOSEST, overview.distance * 1.15, TRACK_BIAS)
     : overview;
-  const pan = 1 - Math.exp(-PAN_RATE * dt);
-  const zoom = 1 - Math.exp(-(goal.distance > data.distance ? ZOOM_OUT_RATE : ZOOM_IN_RATE) * dt);
-  data.x += (goal.x - data.x) * pan;
-  data.z += (goal.z - data.z) * pan;
-  data.distance += (goal.distance - data.distance) * zoom;
+  spring(data, 'x', 'speedX', goal.x, PAN_TIME, dt);
+  spring(data, 'z', 'speedZ', goal.z, PAN_TIME, dt);
+  spring(data, 'distance', 'speedDistance', goal.distance, goal.distance > data.distance ? ZOOM_OUT_TIME : ZOOM_IN_TIME, dt);
   place(camera);
 }

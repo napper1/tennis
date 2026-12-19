@@ -33,7 +33,11 @@ export const CONFIG = {
 
   player: {
     maxSpeed: 6.5,
-    accel: 14,
+    accel: 30,
+    brake: 45,
+    // A swing plants the feet for a moment.
+    swingSpeedFactor: 0.45,
+    swingSlowTime: 0.18,
     chargeSpeedFactor: 0.4,
     chargeTime: 0.9,
     swingRecovery: 0.25,
