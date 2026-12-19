@@ -61,7 +61,8 @@ export class View {
         const perfect = e.rating === 'perfect';
         this.particles.burst(e.x, e.y, e.z, perfect ? 26 : 7, perfect ? '#d4f03c' : '#fbf6ea', perfect ? 4.5 : 2.5);
         this.trail.onHit(e);
-        startLunge(this.characters[e.side], game.players[e.side], e.x, e.z);
+        // A dive moves the player for real, so it needs no drawn step.
+        if (e.rating !== 'dive') startLunge(this.characters[e.side], game.players[e.side], e.x, e.z);
       } else if (e.type === 'bounce' && e.phase === 'rally') {
         this.trail.onBounce();
         this.marker.position.set(e.x, 0.02, e.z);
@@ -87,7 +88,7 @@ export class View {
     this.trail.update(game, bx, by, bz, dt);
 
     const ctx = this.animContext;
-    Object.assign(ctx, { ballX: bx, phase: game.phase, time: this.time, dt: game.paused ? 0 : dt });
+    Object.assign(ctx, { ballX: bx, phase: game.phase, time: this.time, dt: game.paused ? 0 : dt, diveRecovery: this.cfg.player.diveRecovery });
     for (let side = 0; side < 2; side++) {
       const player = game.players[side];
       const prev = game.prevPlayers[side];

@@ -164,6 +164,41 @@ describe('tap timing', () => {
   });
 });
 
+describe('diving shot', () => {
+  it('returns a ball passing just out of reach, then keeps the player down', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    const human = game.players[0];
+    Object.assign(game.ball, { x: human.x + 2.5, y: 0.8, z: human.z });
+    game.launch({ vx: 0, vy: 0, vz: 8, spin: 0, curve: 0 }, 1, false);
+    const startX = human.x;
+
+    game.setInput({ swing: 'flat' });
+    game.step();
+    expect(game.rally.lastHitter).toBe(0);
+    expect(game.stats.ratings.dive).toBe(1);
+
+    game.setInput({ moveX: -1 });
+    stepUntil(game, () => false, 60);
+    expect(human.x).toBeGreaterThan(startX + 1.5);
+    expect(human.x).toBeLessThan(startX + 2.5);
+    stepUntil(game, () => false, 120);
+    expect(human.x).toBeLessThan(startX + 1.5);
+  });
+
+  it('misses a ball beyond diving range', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    const human = game.players[0];
+    Object.assign(game.ball, { x: human.x + 3.5, y: 0.8, z: human.z });
+    game.launch({ vx: 0, vy: 0, vz: 8, spin: 0, curve: 0 }, 1, false);
+    game.setInput({ swing: 'flat' });
+    game.step();
+    expect(game.rally.lastHitter).toBe(1);
+    expect(human.hitCount).toBe(0);
+  });
+});
+
 describe('review fixes', () => {
   it('forcePoint during the end-of-point pause still awards the point', () => {
     const game = new Game({ seed: 1 });

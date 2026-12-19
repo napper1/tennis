@@ -117,6 +117,9 @@ const SNAP_TIME = 0.07;
 const LEG_RATE = 40;
 const TURN_RATE = 12;
 const MAX_TURN = 1.0;
+const DIVE_PITCH = 1.4;
+const DIVE_DROP = 0.12;
+const DIVE_RISE = 0.25;
 
 // Makes the character step out to a ball it hit from beyond arm's length, then recover.
 export function startLunge(c, player, ballX, ballZ) {
@@ -134,6 +137,13 @@ function lungeAmount(time) {
   return 1 - THREE.MathUtils.smoothstep(t, LUNGE_PEAK, 1);
 }
 
+// 1 while stretched out on the ground, easing in as the dive starts and out as the player gets up.
+function diveAmount(time, recovery) {
+  if (time >= recovery) return 0;
+  const { smoothstep } = THREE.MathUtils;
+  return smoothstep(time, 0, DIVE_DROP) * (1 - smoothstep(time, recovery - DIVE_RISE, recovery));
+}
+
 // Poses the character for this frame. `facing` is +1 when facing +z (far player), -1 when facing -z.
 export function animateCharacter(c, player, ctx) {
   const { x, z, facing, dt } = ctx;
@@ -148,11 +158,15 @@ export function animateCharacter(c, player, ctx) {
   const turn = THREE.MathUtils.clamp(Math.atan2(sideways, Math.abs(forward) + 2), -MAX_TURN, MAX_TURN) * Math.min(1, speed / 3);
   c.yaw ??= turn;
   c.yaw += (turn - c.yaw) * (1 - Math.exp(-TURN_RATE * dt));
+  // A dive points the whole body at the ball straight away.
+  const dive = diveAmount(player.diveTime, ctx.diveRecovery);
+  if (dive > 0 && player.diveTime < DIVE_DROP) c.yaw = Math.atan2(player.diveX * facing, player.diveZ * facing);
+  c.body.rotation.x = DIVE_PITCH * dive;
   c.root.rotation.y = (facing > 0 ? 0 : Math.PI) + c.yaw;
   const backpedal = forward < -Math.abs(sideways);
   c.runPhase += dt * speed * ((Math.PI * 2) / CYCLE_LENGTH) * (backpedal ? -1 : 1);
 
-  poseCharacter(c, player, ctx, speed);
+  poseCharacter(c, player, ctx, speed, dive);
   blendPose(c, player.swingTime < SNAP_TIME ? SNAP_RATE : POSE_RATE, dt);
 }
 
@@ -171,7 +185,7 @@ function blendPose(c, rate, dt) {
   });
 }
 
-function poseCharacter(c, player, ctx, speed) {
+function poseCharacter(c, player, ctx, speed, dive) {
   const { x, facing, ballX, phase, serving, time, preparing } = ctx;
   const swinging = player.swingTime < SWING_DURATION;
   const justSwung = player.swingCount !== c.lastSwingCount;
@@ -200,6 +214,17 @@ function poseCharacter(c, player, ctx, speed) {
     c.body.position.y += Math.abs(Math.cos(c.runPhase)) * 0.06 * amount;
   } else {
     c.body.position.y += Math.sin(time * 3.2) * 0.015;
+  }
+
+  if (dive > 0) {
+    c.body.position.y = 0.2 * dive;
+    c.torso.rotation.set(0, 0, 0);
+    c.head.rotation.x = -0.6;
+    c.legs[0].rotation.x = 0.25;
+    c.legs[1].rotation.x = -0.15;
+    c.racketArm.rotation.set(-2.9, 0, -0.1);
+    c.tossArm.rotation.set(-2.5, 0, 0.5);
+    return;
   }
 
   if (player.pose === 'celebrate' && phase === 'pointOver') return poseCelebrate(c, player.poseTime);
