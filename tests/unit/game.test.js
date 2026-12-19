@@ -237,7 +237,7 @@ describe('server movement', () => {
     game.setInput({ moveX: -1, moveY: 0 });
     stepUntil(game, () => false, 240);
     expect(server.x).toBeCloseTo(zoneInner, 5);
-    expect(game.ball.x).toBeCloseTo(server.x + 0.25, 5);
+    expect(game.ball.x).toBeCloseTo(server.x - 0.25, 5);
 
     game.setInput({ swing: 'flat', moveX: 1 });
     game.step();

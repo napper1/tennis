@@ -4,10 +4,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRng } from '../rng.js';
 import { vertexColored, mergeColored } from './geometry.js';
 import { toon, outline } from './toon.js';
+import { buildOfficials } from './cast.js';
 
 const COLORS = {
-  court: '#45a5b3',
-  apron: '#2f8695',
+  court: '#2f6db0',
+  apron: '#1e73d2',
   line: '#fbf6ea',
   stand: '#f4ecd8',
   standTop: '#e0533f',
@@ -60,6 +61,7 @@ export function buildEnvironment(scene, courtCfg) {
   scene.add(buildNetShadow(courtCfg));
   scene.add(buildNetFrame(courtCfg));
   scene.add(buildCourtside(courtCfg));
+  scene.add(buildOfficials(courtCfg, chairX(courtCfg), CHAIR_SEAT));
   scene.add(buildStands());
   scene.add(buildWalls());
 }
@@ -202,18 +204,22 @@ function buildNetShadow(c) {
   return shadow;
 }
 
+const CHAIR_SEAT = 1.76;
+const chairX = (c) => -(c.netHalfWidth + 2.2);
+
 // Umpire chair and player benches beside the net, merged into one outlined mesh.
 function buildCourtside(c) {
   const parts = [];
   const box = (w, h, d, x, y, z, color) => parts.push(vertexColored(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color));
 
-  const chairX = -(c.netHalfWidth + 2.2);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.1, 1.7, 0.1, chairX + sx * 0.4, 0.85, sz * 0.4, COLORS.furniture);
-  for (const y of [0.5, 1.05]) box(0.1, 0.08, 0.9, chairX + 0.4, y, 0, COLORS.furniture);
-  box(1, 0.12, 1, chairX, 1.7, 0, COLORS.standTop);
-  box(0.12, 0.8, 1, chairX - 0.44, 2.15, 0, COLORS.standTop);
-  box(0.45, 0.55, 0.5, chairX, 2.03, 0, '#ffd23f');
-  box(0.34, 0.34, 0.34, chairX + 0.02, 2.5, 0, '#f2c29b');
+  const x = chairX(c);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.1, 1.7, 0.1, x + sx * 0.4, 0.85, sz * 0.4, COLORS.furniture);
+  box(1, 0.12, 1, x, CHAIR_SEAT - 0.06, 0, '#f5d349');
+  box(0.12, 0.8, 1, x - 0.44, 2.15, 0, COLORS.standTop);
+  box(0.46, 0.06, 0.8, x + 0.63, 1.28, 0, COLORS.furniture);
+  // Ladder up the side.
+  for (const sx of [-1, 1]) box(0.05, 1.7, 0.05, x + sx * 0.16, 0.85, 0.6, COLORS.furniture);
+  for (let y = 0.3; y < 1.6; y += 0.3) box(0.3, 0.05, 0.05, x, y, 0.6, COLORS.furniture);
 
   const benchX = c.netHalfWidth + 2.4;
   for (const sz of [-1, 1]) {

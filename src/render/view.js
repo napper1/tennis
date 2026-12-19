@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { buildEnvironment } from './scene.js';
 import { createCamera, resizeCamera, updateCamera, createTracker, trackedPoints } from './camera.js';
-import { createCharacter, animateCharacter, startLunge } from './characters.js';
+import { createCharacter, animateCharacter, startLunge, heldBallPosition } from './characters.js';
+import { createLineJudge, callOut, animateLineJudge, buildPresenter } from './cast.js';
 import { BallShadow, HitFlash, Particles, createChargeRing, createBounceMarker, MARKER_LIFE } from './effects.js';
 import { ShotAids } from './aids.js';
 import { PowerTrail } from './trail.js';
@@ -32,6 +33,11 @@ export class View {
       this.scene.add(c.root);
       return c;
     });
+    this.lineJudge = createLineJudge(cfg.court);
+    this.scene.add(this.lineJudge.root);
+    this.presenter = buildPresenter();
+    this.presenter.position.set(2.6, 0, 3);
+    this.scene.add(this.presenter);
     this.ball = outline(new THREE.Mesh(
       new THREE.IcosahedronGeometry(cfg.ball.visualRadius, 2),
       toon({ color: '#e4ff3a', emissive: '#4a5500' }),
@@ -75,6 +81,8 @@ export class View {
         this.trail.onHit(e);
         // A dive moves the player for real, so it needs no drawn step.
         if (e.rating !== 'dive') startLunge(this.characters[e.side], game.players[e.side], e.x, e.z);
+      } else if (e.type === 'call') {
+        callOut(this.lineJudge);
       } else if (e.type === 'bounce' && e.phase === 'rally') {
         this.trail.onBounce();
         this.particles.burst(e.x, 0.05, e.z, 6, '#d9f1f4', 1.6);
@@ -114,6 +122,10 @@ export class View {
       animateCharacter(this.characters[side], player, ctx);
     }
 
+    if (game.phase === 'serve') heldBallPosition(this.characters[game.score.server], this.ball.position);
+    animateLineJudge(this.lineJudge, ctx.dt);
+    this.presenter.visible = game.phase === 'matchOver';
+
     const human = game.players[0];
     const ring = this.chargeRing;
     ring.visible = human.charging || human.charge > 0.02;
@@ -129,7 +141,8 @@ export class View {
     this.particles.update(dt);
     this.flash.update(dt);
     const tracked = game.phase === 'idle' || game.phase === 'matchOver' ? null : trackedPoints(this.tracker, game, dt);
-    updateCamera(this.camera, tracked, dt);
+    // The scoreboard is hidden during a point, so the camera can move in.
+    updateCamera(this.camera, tracked, dt, game.phase === 'toss' || game.phase === 'rally');
     this.shakeCamera(dt);
     this.renderer.render(this.scene, this.camera);
   }
