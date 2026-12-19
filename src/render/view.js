@@ -4,6 +4,7 @@ import { buildEnvironment } from './scene.js';
 import { createCamera, resizeCamera, updateCamera } from './camera.js';
 import { createCharacter, animateCharacter } from './characters.js';
 import { Shadows, BallShadow, Particles, createChargeRing, createBounceMarker, MARKER_LIFE } from './effects.js';
+import { ShotAids } from './aids.js';
 import { sideDir } from '../court.js';
 
 const { lerp } = THREE.MathUtils;
@@ -32,6 +33,7 @@ export class View {
     this.particles = new Particles(this.scene);
     this.chargeRing = createChargeRing(this.scene);
     this.marker = createBounceMarker(this.scene);
+    this.aids = new ShotAids(this.scene, cfg);
     this.time = 0;
     this.tmp = new THREE.Vector3();
     this.animContext = {};
@@ -68,6 +70,7 @@ export class View {
     this.ball.position.set(bx, by, bz);
     this.ball.visible = game.phase !== 'idle';
     this.ballShadow.set(bx, by, bz, game.phase !== 'idle');
+    this.aids.update(game, bx, by, bz, dt);
 
     const ctx = this.animContext;
     Object.assign(ctx, { ballX: bx, phase: game.phase, time: this.time, dt });

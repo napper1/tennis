@@ -99,6 +99,26 @@ export function predictLanding(ball, cfg, maxTime = 4) {
   return result;
 }
 
+// Where the ball will first bounce, and where it will next be at a comfortable hitting height:
+// coming down through `contactHeight` after the bounce, or at its apex if it never gets that high.
+// Either is null if the ball hits the net or is never reached in time.
+export function predictBallPath(ball, cfg, contactHeight, maxTime = 4) {
+  let landing = null;
+  let contact = null;
+  simulate(ball, cfg, maxTime, (b, t, event) => {
+    if (event?.type === 'net') return true;
+    if (event?.type === 'bounce') {
+      if (landing) return true;
+      landing = { x: event.x, z: event.z };
+      return false;
+    }
+    if (!landing || b.vy > 0 || b.y > contactHeight) return false;
+    contact = { x: b.x, y: b.y, z: b.z };
+    return true;
+  });
+  return { landing, contact };
+}
+
 // Finds a launch velocity from `ball`'s position that first bounces at target.
 // Lowers speed until the trajectory clears the net. Returns {vx, vy, vz}.
 export function solveShot(ball, target, speed, spin, curve, cfg) {

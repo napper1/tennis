@@ -26,6 +26,12 @@ To try it on a phone, open the "Network" URL that `npm run dev` prints, with the
 | Serve | Slide left/right along the baseline (between the centre mark and the sideline), tap to toss, tap again near the top | Same |
 | Pause | Pause button (top right) | Esc or P |
 
+### Reading the ball
+
+- **Shadow and drop line:** the ball casts a solid shadow, and a thin line joins the ball to it so you can judge its height (all difficulties).
+- **Landing ring:** when the AI hits, an orange ring marks where the ball will bounce (Easy and Normal).
+- **Hitting spot:** a lime disc marks where the ball will be at about waist height after the bounce, the place to be to hit it (Easy only).
+
 ## Test
 
 ```bash
@@ -53,6 +59,7 @@ Every gameplay constant is in [`src/config.js`](src/config.js):
 - `timing`: perfect windows, speed bonus or penalty, Early/Late drift, aim error, slow-motion.
 - `shots`: speed, spin and target depth for flat, topspin and slice, charge bonus, aim gains.
 - `serve`: toss, serve speeds and target area.
+- `assist`: which ball-reading aids each difficulty shows, and the hitting height used for the hitting spot.
 - `difficulty.easy|normal|hard`: AI reaction delay, speed (fraction of the player's), aim error, timing spread, shot variety and how often it aims at the open court.
 - `competent`: the scripted "competent player" used by tests and the simulation.
 
