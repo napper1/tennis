@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { startMatch, freeze } from './helpers.js';
+import { openGame, startMatch, freeze } from './helpers.js';
 
 const SIZES = [
   { name: 'landscape', width: 844, height: 390 },
@@ -9,8 +9,7 @@ const SIZES = [
 for (const size of SIZES) {
   test(`screenshots ${size.name}`, async ({ page }) => {
     await page.setViewportSize({ width: size.width, height: size.height });
-    await page.goto('/');
-    await page.waitForFunction(() => window.__game);
+    await openGame(page);
     await page.waitForTimeout(300);
     await page.screenshot({ path: `docs/screenshots/${size.name}-title.png` });
     if (size.name === 'portrait') {

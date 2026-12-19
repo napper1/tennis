@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { Game } from '../../src/game.js';
 import { CONFIG } from '../../src/config.js';
-import { solveShot } from '../../src/physics.js';
+import { createBall, solveShot } from '../../src/physics.js';
+import { idleCommand } from '../../src/ai.js';
+import { createRng } from '../../src/rng.js';
+import { createPlayer, contactInfo, computeShot, tossApexTime } from '../../src/player.js';
 
 function stepUntil(game, predicate, maxSteps = 120 * 20) {
   for (let i = 0; i < maxSteps; i++) {
@@ -15,8 +18,7 @@ function stepUntil(game, predicate, maxSteps = 120 * 20) {
 function serveFixed(game, targetX = -2.2) {
   game.setInput({ swing: 'flat' });
   game.step();
-  const apex = CONFIG.serve.tossSpeed / CONFIG.ball.gravity;
-  stepUntil(game, () => game.tossTime >= apex);
+  stepUntil(game, () => game.tossTime >= tossApexTime(CONFIG));
   game.setInput({ swing: { type: 'flat', aim: { targetX, errorSd: 0 } } });
   game.step();
 }
@@ -117,7 +119,7 @@ describe('match flow', () => {
     const game = new Game({ seed: 1 });
     game.startMatch();
     game.players[1].x = 6;
-    game.controllers[1].update = () => ({ moveX: 0, moveZ: 0, swing: null, charging: false });
+    game.setController(1, { update: idleCommand, reset() {} });
     Object.assign(game.ball, { x: 0, y: 1, z: 8 });
     launchTo(game, 0, { x: -3, z: -9 });
     stepUntil(game, () => game.phase !== 'rally');
@@ -143,18 +145,12 @@ describe('match flow', () => {
   });
 
   it('charged shots fly faster than plain ones', () => {
-    const speeds = [0, 1].map((charge) => {
-      const game = new Game({ seed: 2 });
-      game.startMatch();
-      game.phase = 'rally';
-      game.rally.lastHitter = 1;
-      game.rally.isServe = false;
-      game.players[0].x = -0.7;
-      game.players[0].z = 10;
-      game.players[0].charge = charge;
-      Object.assign(game.ball, { x: 0, y: 1, z: 10, vx: 0, vy: 0, vz: 0 });
-      game.handleSwing(game.players[0], 0, { type: 'flat', charged: true, aim: { targetX: 0, errorSd: 0 } });
-      return Math.hypot(game.ball.vx, game.ball.vz);
+    const player = { ...createPlayer(0), x: -0.7, z: 10 };
+    const ball = { ...createBall(), x: 0, y: 1, z: 10 };
+    const contact = contactInfo(player, ball);
+    const speeds = [0, 1].map((power) => {
+      const shot = computeShot(player, ball, { type: 'flat', power }, contact, 'perfect', CONFIG, createRng(2), { targetX: 0, errorSd: 0 });
+      return Math.hypot(shot.vx, shot.vz);
     });
     expect(speeds[1]).toBeGreaterThan(speeds[0] * 1.2);
   });

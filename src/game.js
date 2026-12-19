@@ -5,21 +5,20 @@ import { createBall, cloneBall, stepBall } from './physics.js';
 import { isInCourt, isInServiceBox, serveLayout, sideDir } from './court.js';
 import { newScore, awardPoint, isDeuceCourt } from './scoring.js';
 import {
-  createPlayer, placePlayer, movePlayer, contactInfo, rateContact, computeShot, computeServe,
+  createPlayer, placePlayer, movePlayer, contactInfo, rateContact, computeShot, computeServe, tossApexTime,
 } from './player.js';
 import { AIController } from './ai.js';
 
 export class Game {
   constructor({ seed = 1, difficulty = 'normal', config = CONFIG, autoplay = false, nearParams = null } = {}) {
     this.cfg = config;
-    this.seed = seed;
     this.rng = createRng(seed);
     this.difficulty = difficulty;
     this.autoplay = autoplay;
     this.nearParams = nearParams;
     this.ball = createBall();
     this.prevBall = cloneBall(this.ball);
-    this.players = [createPlayer(0, 'zip'), createPlayer(1, 'bolt')];
+    this.players = [createPlayer(0), createPlayer(1)];
     this.prevPlayers = this.players.map((p) => ({ x: p.x, z: p.z }));
     this.input = { moveX: 0, moveY: 0, charging: false };
     this.swingQueue = [];
@@ -32,7 +31,6 @@ export class Game {
     this.time = 0;
     this.score = newScore(config.match.gamesToWin, 0);
     this.stats = createStats();
-    this.lastRating = null;
     this.buildControllers();
   }
 
@@ -54,9 +52,22 @@ export class Game {
     this.buildControllers();
   }
 
+  // Replaces one side's controller (any object with update(game) and reset()); null means touch input.
+  setController(side, controller) {
+    this.controllers[side] = controller;
+  }
+
   setSeed(seed) {
-    this.seed = seed;
     this.rng.reseed(seed);
+  }
+
+  get inMatch() {
+    return this.phase !== 'idle' && this.phase !== 'matchOver';
+  }
+
+  // True while `side` is serving and the serve has not been struck yet.
+  isServing(side) {
+    return (this.phase === 'serve' || this.phase === 'toss') && side === this.score.server;
   }
 
   startMatch({ keepStats = false } = {}) {
@@ -130,13 +141,16 @@ export class Game {
   }
 
   step() {
-    if (this.paused || this.phase === 'idle' || this.phase === 'matchOver') return;
+    if (this.paused || !this.inMatch) return;
     const dt = this.cfg.dt;
     this.time += dt;
     this.snapshotPrev();
 
-    const commands = this.players.map((p, side) => this.commandFor(side));
-    this.players.forEach((p, side) => this.updatePlayer(p, side, commands[side], dt));
+    // Both sides decide before either moves, so neither reacts to the other's move this step.
+    const nearCommand = this.commandFor(0);
+    const farCommand = this.commandFor(1);
+    this.updatePlayer(this.players[0], 0, nearCommand, dt);
+    this.updatePlayer(this.players[1], 1, farCommand, dt);
     this.updateBall(dt);
     this.updatePhaseTimers(dt);
   }
@@ -153,11 +167,11 @@ export class Game {
   }
 
   updatePlayer(p, side, command, dt) {
-    const locked = (this.phase === 'serve' || this.phase === 'toss') && side === this.score.server;
+    const locked = this.isServing(side);
     const speedScale = this.controllers[side]?.speedScale ?? 1;
     p.charging = !!command.charging && this.phase !== 'pointOver';
     if (p.charging) p.charge = Math.min(1, p.charge + dt / this.cfg.player.chargeTime);
-    movePlayer(p, locked ? { x: 0, z: 0 } : { x: command.moveX, z: command.moveZ }, speedScale, dt, this.cfg);
+    movePlayer(p, locked ? 0 : command.moveX, locked ? 0 : command.moveZ, speedScale, dt, this.cfg);
     p.cooldown -= dt;
     p.swingTime += dt;
     p.poseTime += dt;
@@ -186,7 +200,7 @@ export class Game {
 
   hitServe(p, side, swing) {
     const V = this.cfg.serve;
-    const offset = this.tossTime - V.tossSpeed / this.cfg.ball.gravity;
+    const offset = this.tossTime - tossApexTime(this.cfg);
     if (Math.abs(offset) > V.hitWindow) {
       this.emitRating(side, 'miss');
       return;
@@ -221,7 +235,6 @@ export class Game {
     this.rally.shots++;
     this.rally.hitId++;
     this.rally.hitTime = this.time;
-    this.stats.shots++;
   }
 
   emitHit(p, side, swing, rating) {
@@ -233,7 +246,6 @@ export class Game {
   }
 
   emitRating(side, rating) {
-    if (side === 0) this.lastRating = { rating, time: this.time };
     this.emit({ type: 'rating', side, rating });
   }
 
@@ -322,9 +334,8 @@ export class Game {
   }
 
   forcePoint(winner) {
-    if (!['serve', 'toss', 'rally', 'faultPause', 'pointOver'].includes(this.phase)) return;
-    if (this.phase === 'pointOver') this.phaseTimer = 0;
-    else this.endPoint(winner, 'forced');
+    if (!this.inMatch) return;
+    if (this.phase !== 'pointOver') this.endPoint(winner, 'forced');
     this.phaseTimer = 0;
     this.updatePhaseTimers(0);
   }
@@ -336,10 +347,12 @@ export class Game {
   }
 
   pause() {
-    if (this.phase !== 'idle' && this.phase !== 'matchOver') this.paused = true;
+    if (this.inMatch) this.paused = true;
   }
 
+  // Taps made while paused are dropped.
   resume() {
+    this.swingQueue.length = 0;
     this.paused = false;
   }
 
@@ -372,14 +385,27 @@ export class Game {
       })),
       rally: { ...this.rally },
       faults: this.faults,
-      lastRating: this.lastRating,
       stats: { ...this.stats, log: undefined },
     };
   }
 }
 
-function createStats() {
+export function createStats() {
   return {
-    points: 0, pointsWon: [0, 0], shots: 0, rallyShots: 0, aces: 0, faults: 0, doubleFaults: 0, netFaults: 0, outs: 0, ratings: {}, log: [],
+    points: 0, pointsWon: [0, 0], rallyShots: 0, aces: 0, faults: 0, doubleFaults: 0, netFaults: 0, outs: 0, ratings: {}, log: [],
   };
+}
+
+// Adds two stats objects field by field (used to combine simulation runs).
+export function mergeStats(a, b) {
+  const merged = createStats();
+  for (const key of Object.keys(merged)) {
+    if (typeof merged[key] === 'number') merged[key] = a[key] + b[key];
+  }
+  merged.pointsWon = [a.pointsWon[0] + b.pointsWon[0], a.pointsWon[1] + b.pointsWon[1]];
+  for (const ratings of [a.ratings, b.ratings]) {
+    for (const [rating, count] of Object.entries(ratings)) merged.ratings[rating] = (merged.ratings[rating] || 0) + count;
+  }
+  merged.log = [...a.log, ...b.log];
+  return merged;
 }

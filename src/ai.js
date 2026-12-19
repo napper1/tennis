@@ -1,8 +1,13 @@
 // AI controller. Predicts with the same integrator as the game and moves under the same speed cap.
 import { simulate } from './physics.js';
 import { sideDir, sideOfZ } from './court.js';
+import { tossApexTime } from './player.js';
 
 const LATERAL_OFFSET = 0.7;
+
+export function idleCommand() {
+  return { moveX: 0, moveZ: 0, swing: null, charging: false };
+}
 
 export class AIController {
   constructor(side, params, rng) {
@@ -33,7 +38,7 @@ export class AIController {
     const incoming = game.phase === 'rally' && game.rally.lastHitter !== this.side;
     if (!incoming) {
       this.plan = null;
-      return this.moveTo(me, this.homeX(game), sideDir(this.side) * (game.cfg.court.halfLength + 1.2));
+      return this.moveTo(me, game.ball.x * 0.25, sideDir(this.side) * (game.cfg.court.halfLength + game.cfg.player.homeBehind));
     }
     if (this.plannedHitId !== game.rally.hitId && game.time - game.rally.hitTime >= this.params.reaction) {
       this.plannedHitId = game.rally.hitId;
@@ -50,35 +55,29 @@ export class AIController {
   }
 
   updateServe(game, me) {
-    const idle = { moveX: 0, moveZ: 0, swing: null, charging: false };
-    if (game.score.server !== this.side) {
-      return game.phase === 'toss' ? idle : this.moveTo(me, game.receiverSpot.x, game.receiverSpot.z);
+    if (!game.isServing(this.side)) {
+      return game.phase === 'toss' ? idleCommand() : this.moveTo(me, game.receiverSpot.x, game.receiverSpot.z);
     }
     if (game.phase === 'serve') {
       this.serveAt ??= game.time + game.cfg.match.aiServeDelay;
-      if (game.time >= this.serveAt) {
-        this.serveAt = null;
-        return { ...idle, swing: { type: 'flat' } };
-      }
-      return idle;
+      if (game.time < this.serveAt) return idleCommand();
+      this.serveAt = null;
+      return { ...idleCommand(), swing: { type: 'flat' } };
     }
-    if (this.swingAtToss === null) {
-      const apex = game.cfg.serve.tossSpeed / game.cfg.ball.gravity;
-      this.swingAtToss = apex + this.rng.gauss(this.params.timingSd);
-    }
-    if (game.tossTime >= this.swingAtToss) {
-      this.swingAtToss = null;
-      const { xMin, xMax } = game.cfg.serve;
-      const roll = this.rng.next();
-      const type = roll < this.params.variety * 0.5 ? 'topspin' : roll < this.params.variety ? 'slice' : 'flat';
-      const targetX = game.serveLayout.boxSign * this.rng.range(xMin + 0.3, xMax - 0.3);
-      return { ...idle, swing: { type, aim: { targetX, errorSd: this.params.serveError } } };
-    }
-    return idle;
+    this.swingAtToss ??= tossApexTime(game.cfg) + this.rng.gauss(this.params.timingSd);
+    if (game.tossTime < this.swingAtToss) return idleCommand();
+    this.swingAtToss = null;
+    const { xMin, xMax } = game.cfg.serve;
+    const type = this.pickShotType(0.5);
+    const targetX = game.serveLayout.boxSign * this.rng.range(xMin + 0.3, xMax - 0.3);
+    return { ...idleCommand(), swing: { type, aim: { targetX, errorSd: this.params.serveError } } };
   }
 
-  homeX(game) {
-    return game.ball.x * 0.25;
+  // Non-flat shots appear with probability `variety`; topspinShare of the range goes to topspin.
+  pickShotType(topspinShare) {
+    const roll = this.rng.next();
+    if (roll < this.params.variety * topspinShare) return 'topspin';
+    return roll < this.params.variety ? 'slice' : 'flat';
   }
 
   // Picks where to stand and when to swing, from a prediction of the incoming ball.
@@ -118,8 +117,7 @@ export class AIController {
   }
 
   chooseShot(game) {
-    const roll = this.rng.next();
-    const type = roll < this.params.variety * 0.6 ? 'topspin' : roll < this.params.variety ? 'slice' : 'flat';
+    const type = this.pickShotType(0.6);
     const opponent = game.players[1 - this.side];
     let targetX;
     if (this.rng.next() < this.params.openCourt) {
@@ -135,8 +133,8 @@ export class AIController {
     const dx = x - me.x;
     const dz = z - me.z;
     const dist = Math.hypot(dx, dz);
-    if (dist < 0.04) return { moveX: 0, moveZ: 0, swing: null, charging: false };
+    if (dist < 0.04) return idleCommand();
     const strength = Math.min(1, dist / 0.4);
-    return { moveX: (dx / dist) * strength, moveZ: (dz / dist) * strength, swing: null, charging: false };
+    return { ...idleCommand(), moveX: (dx / dist) * strength, moveZ: (dz / dist) * strength };
   }
 }

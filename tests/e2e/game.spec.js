@@ -1,9 +1,12 @@
 import { test, expect } from '@playwright/test';
 import { collectConsole, openGame, startMatch, freeze, step, createTouch } from './helpers.js';
+import { CONFIG } from '../../src/config.js';
+import { tossApexTime } from '../../src/player.js';
+import { clamp } from '../../src/utils.js';
 
 const STICK = { id: 1, x: 160, y: 260 };
 const SWING = { id: 2, x: 690, y: 220 };
-const TOSS_APEX = 5.6 / 9.81;
+const TOSS_APEX = tossApexTime(CONFIG);
 
 test.describe('Rally Pop', () => {
   let problems;
@@ -139,8 +142,8 @@ test.describe('Rally Pop', () => {
         stepsNext = timeToReach < 0.4 ? 3 : 8;
       }
       if (state.phase === 'pointOver' || state.phase === 'faultPause') stepsNext = 40;
-      const dx = Math.round(Math.max(-1, Math.min(1, (goalX - me.x) / 0.8)) * 4) / 4;
-      const dz = Math.round(Math.max(-1, Math.min(1, (12.6 - me.z) / 0.8)) * 4) / 4;
+      const dx = Math.round(clamp((goalX - me.x) / 0.8, -1, 1) * 4) / 4;
+      const dz = Math.round(clamp((12.6 - me.z) / 0.8, -1, 1) * 4) / 4;
       if (`${dx},${dz}` !== lastStick) {
         lastStick = `${dx},${dz}`;
         await touch.move({ ...STICK, x: STICK.x + dx * 50, y: STICK.y + dz * 50 });

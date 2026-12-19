@@ -131,14 +131,7 @@ function buildNetFrame(c) {
 function buildStands() {
   const rng = createRng(99);
   const parts = [];
-  const colored = (geometry, color) => {
-    const c = new THREE.Color(color);
-    const count = geometry.attributes.position.count;
-    const colors = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) c.toArray(colors, i * 3);
-    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    parts.push(geometry);
-  };
+  const colored = (geometry, color) => parts.push(vertexColored(geometry, color));
   const crowdColors = ['#ff8a3d', '#ffd23f', '#f25f5c', '#fbf6ea', '#8b5cf6', '#4ecdc4', '#ff9ec7'];
 
   const stand = (cx, cz, length, rotY) => {

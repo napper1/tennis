@@ -10,7 +10,7 @@ export function cloneBall(ball) {
 
 // Advances the ball by dt. Returns a 'bounce' or 'net' event, or null.
 export function stepBall(ball, dt, ballCfg, courtCfg) {
-  const speed = Math.hypot(ball.vx, ball.vy, ball.vz);
+  const speed = Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy + ball.vz * ball.vz);
   const drag = ballCfg.drag * speed;
   const spinAccel = ball.spin > 0 ? -ballCfg.topspinDown * ball.spin : -ballCfg.sliceLift * ball.spin;
   const airborne = ball.y > ballCfg.radius + 1e-4 || ball.vy > 0;
@@ -46,16 +46,13 @@ export function stepBall(ball, dt, ballCfg, courtCfg) {
 
   if (ball.y < ballCfg.radius && ball.vy < 0) {
     ball.y = ballCfg.radius;
-    const s = ball.spin;
-    let bounceMul = 1;
-    let friction = ballCfg.frictionFlat;
-    if (s > 0) {
-      bounceMul = 1 + ballCfg.topspinKick * s;
-      friction = ballCfg.frictionFlat + (ballCfg.frictionTopspin - ballCfg.frictionFlat) * s;
-    } else if (s < 0) {
-      bounceMul = 1 + (ballCfg.sliceBounce - 1) * -s;
-      friction = ballCfg.frictionFlat + (ballCfg.frictionSlice - ballCfg.frictionFlat) * -s;
-    }
+    // Topspin kicks higher and skids faster; slice sits down and slows. Scaled by spin amount.
+    const amount = Math.abs(ball.spin);
+    const [kickDelta, spinFriction] = ball.spin > 0
+      ? [ballCfg.topspinKick, ballCfg.frictionTopspin]
+      : [ballCfg.sliceBounce - 1, ballCfg.frictionSlice];
+    const bounceMul = 1 + kickDelta * amount;
+    const friction = ballCfg.frictionFlat + (spinFriction - ballCfg.frictionFlat) * amount;
     const impactSpeed = -ball.vy;
     ball.vy = impactSpeed * ballCfg.restitution * bounceMul;
     ball.vx *= friction;
@@ -107,22 +104,20 @@ export function predictLanding(ball, cfg, maxTime = 4) {
 export function solveShot(ball, target, speed, spin, curve, cfg) {
   const crossesNet = Math.sign(ball.z) !== Math.sign(target.z);
   let horizontalSpeed = speed;
-  let best = null;
+  let solution = null;
   for (let attempt = 0; attempt < 10; attempt++) {
     let aimX = target.x;
-    let solution = null;
     for (let iter = 0; iter < 3; iter++) {
       solution = solveVertical(ball, { x: aimX, z: target.z }, horizontalSpeed, spin, curve, cfg);
       if (!solution.landing) break;
       aimX += target.x - solution.landing.x;
     }
-    best = solution;
     const landing = solution.landing;
     if (!crossesNet) break;
     if (landing && !landing.net && landing.netClearance !== null && landing.netClearance >= cfg.shots.minNetClearance) break;
     horizontalSpeed *= 0.9;
   }
-  return best.velocity;
+  return solution.velocity;
 }
 
 function solveVertical(ball, aim, horizontalSpeed, spin, curve, cfg) {

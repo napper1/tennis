@@ -43,6 +43,7 @@ export const CONFIG = {
     netGap: 0.6,
     maxX: 7.5,
     maxDepth: 15.5,
+    homeBehind: 1.2,
   },
 
   timing: {

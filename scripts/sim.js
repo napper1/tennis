@@ -1,6 +1,6 @@
 // Headless AI-vs-AI simulation. Usage: node scripts/sim.js [points=200] [--write]
 import { writeFileSync } from 'node:fs';
-import { Game } from '../src/game.js';
+import { Game, createStats, mergeStats } from '../src/game.js';
 import { CONFIG } from '../src/config.js';
 import { solveShot, simulate } from '../src/physics.js';
 
@@ -10,6 +10,7 @@ export function runPoints({ points, seed, difficulty, nearParams }) {
   const maxSteps = points * 120 * 40;
   for (let i = 0; i < maxSteps && game.stats.points < points; i++) {
     game.step();
+    game.drainEvents();
     if (game.phase === 'matchOver') game.startMatch({ keepStats: true });
   }
   return game.stats;
@@ -70,13 +71,7 @@ function main() {
   for (const [label, difficulty, nearParams] of scenarios) {
     const seeds = [1, 2, 3, 4];
     const merged = seeds.map((seed) => runPoints({ points: points / seeds.length, seed, difficulty, nearParams }));
-    const total = merged.reduce((acc, s) => {
-      for (const k of ['points', 'shots', 'rallyShots', 'aces', 'faults', 'doubleFaults', 'netFaults', 'outs']) acc[k] = (acc[k] || 0) + s[k];
-      acc.pointsWon = [(acc.pointsWon?.[0] || 0) + s.pointsWon[0], (acc.pointsWon?.[1] || 0) + s.pointsWon[1]];
-      acc.ratings = acc.ratings || {};
-      for (const [k, v] of Object.entries(s.ratings)) acc.ratings[k] = (acc.ratings[k] || 0) + v;
-      return acc;
-    }, {});
+    const total = merged.reduce(mergeStats, createStats());
     rows.push({ label, ...summarise(total) });
   }
 

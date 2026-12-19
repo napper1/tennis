@@ -1,6 +1,6 @@
 // Two original low-poly characters built from primitives, with procedural animation.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { vertexColored, mergeColored } from './geometry.js';
 
 export const LOOKS = {
   zip: { scale: 0.92, shirt: '#ff8a3d', shorts: '#1f6f78', skin: '#f2c29b', hair: '#3b2416', band: '#d4f03c', legLength: 0.7, armLength: 0.56, hairStyle: 'spikes' },
@@ -9,19 +9,11 @@ export const LOOKS = {
 
 const lambert = (color) => new THREE.MeshLambertMaterial({ color, flatShading: true });
 
-function vertexColored(geometry, color) {
-  const c = new THREE.Color(color);
-  const colors = new Float32Array(geometry.attributes.position.count * 3);
-  for (let i = 0; i < colors.length; i += 3) c.toArray(colors, i);
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  return geometry;
-}
-
 function racketGeometry() {
   const handle = vertexColored(new THREE.CylinderGeometry(0.025, 0.03, 0.26, 6).translate(0, -0.13, 0), '#2b2b2b');
   const frame = vertexColored(new THREE.TorusGeometry(0.15, 0.022, 5, 14).scale(1, 1.25, 1).translate(0, -0.46, 0), '#f25f5c');
   const strings = vertexColored(new THREE.CircleGeometry(0.14, 12).scale(1, 1.25, 1).translate(0, -0.46, 0), '#f4f1e8');
-  return mergeGeometries([handle, frame, strings].map((g) => (g.index ? g.toNonIndexed() : g)));
+  return mergeColored([handle, frame, strings]);
 }
 
 export function createCharacter(key) {
@@ -102,14 +94,14 @@ function hairGeometry(look) {
   parts.push(vertexColored(new THREE.CylinderGeometry(0.205, 0.205, 0.06, 10).translate(0, 0.07, 0), look.band));
   // Eyes on the front (+z) of the head.
   for (const s of [-1, 1]) parts.push(vertexColored(new THREE.BoxGeometry(0.045, 0.07, 0.02).translate(s * 0.075, 0.0, 0.19), '#14110f'));
-  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+  return mergeColored(parts);
 }
 
 const SWING_DURATION = 0.34;
 
 // Poses the character for this frame. `facing` is +1 when facing +z (far player), -1 when facing -z.
 export function animateCharacter(c, player, ctx) {
-  const { x, z, facing, ballX, phase, isServer, time, dt } = ctx;
+  const { x, z, facing, ballX, phase, serving, time, dt } = ctx;
   c.root.position.set(x, 0, z);
   const speed = Math.hypot(player.vx, player.vz);
 
@@ -125,8 +117,10 @@ export function animateCharacter(c, player, ctx) {
   c.body.rotation.set(0, 0, 0);
   c.torso.rotation.set(0.12, 0, 0);
   c.head.rotation.set(0, 0, 0);
-  c.legs.forEach((leg) => leg.rotation.set(0, 0, 0));
-  c.arms.forEach((arm, i) => arm.rotation.set(-0.5, 0, (i === 0 ? -1 : 1) * 0.25));
+  c.legs[0].rotation.set(0, 0, 0);
+  c.legs[1].rotation.set(0, 0, 0);
+  c.arms[0].rotation.set(-0.5, 0, -0.25);
+  c.arms[1].rotation.set(-0.5, 0, 0.25);
 
   const lateral = THREE.MathUtils.clamp((player.vx * facing) / 6, -1, 1);
   c.root.rotation.y = (facing > 0 ? 0 : Math.PI) + lateral * 0.5;
@@ -146,7 +140,7 @@ export function animateCharacter(c, player, ctx) {
   if (player.pose === 'celebrate' && phase === 'pointOver') return poseCelebrate(c, player.poseTime);
   if (player.pose === 'sad' && phase === 'pointOver') return poseSad(c);
 
-  if (isServer && (phase === 'serve' || phase === 'toss')) return poseServe(c, phase === 'toss');
+  if (serving) return poseServe(c, phase === 'toss');
 
   if (player.swingTime < SWING_DURATION) return poseSwing(c, player.swingTime / SWING_DURATION, player.swingType);
 
@@ -167,7 +161,7 @@ function poseSwing(c, t, type) {
   const pitch = type === 'topspin' ? -0.6 - ease * 1.2 : type === 'slice' ? -1.9 + ease * 1.0 : -1.35;
   const yaw = side > 0 ? -2.1 + ease * 3.4 : 2.0 - ease * 3.2;
   c.racketArm.rotation.set(pitch, yaw, 0);
-  c.torso.rotation.y = (side > 0 ? -0.6 + ease * 1.2 : 0.6 - ease * 1.2);
+  c.torso.rotation.y = -side * (0.6 - ease * 1.2);
   c.legs[0].rotation.x = 0.25;
   c.legs[1].rotation.x = -0.25;
 }

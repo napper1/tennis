@@ -29,11 +29,6 @@ export function isDeuceCourt(score) {
   return (score.points[0] + score.points[1]) % 2 === 0;
 }
 
-export function isGamePoint(score, side) {
-  const [mine, theirs] = side === 0 ? score.points : [score.points[1], score.points[0]];
-  return mine >= 3 && mine > theirs;
-}
-
 // Labels for the HUD, e.g. {near:'30', far:'15', call:null} or {call:'Deuce'}.
 export function pointLabels(score) {
   const [a, b] = score.points;

@@ -1,4 +1,5 @@
 // Tiny Web Audio synth. No audio files.
+import { clamp } from './utils.js';
 export class Sfx {
   constructor() {
     this.ctx = null;
@@ -62,7 +63,7 @@ export class Sfx {
 
   play(name, strength = 1) {
     if (!this.ctx || this.muted) return;
-    const s = Math.min(1, Math.max(0.2, strength));
+    const s = clamp(strength, 0.2, 1);
     switch (name) {
       case 'hit':
         this.burst(0.06, { gain: 0.5 * s, filter: 2600, q: 0.8 });

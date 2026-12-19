@@ -3,7 +3,10 @@ import * as THREE from 'three';
 import { buildEnvironment } from './scene.js';
 import { createCamera, resizeCamera, updateCamera } from './camera.js';
 import { createCharacter, animateCharacter } from './characters.js';
-import { Shadows, Particles, createChargeRing, createBounceMarker } from './effects.js';
+import { Shadows, Particles, createChargeRing, createBounceMarker, MARKER_LIFE } from './effects.js';
+import { sideDir } from '../court.js';
+
+const { lerp } = THREE.MathUtils;
 
 export class View {
   constructor(canvas, cfg) {
@@ -30,6 +33,7 @@ export class View {
     this.marker = createBounceMarker(this.scene);
     this.time = 0;
     this.tmp = new THREE.Vector3();
+    this.animContext = {};
     this.resize();
   }
 
@@ -47,7 +51,7 @@ export class View {
         this.particles.burst(e.x, e.y, e.z, perfect ? 26 : 7, perfect ? '#d4f03c' : '#fbf6ea', perfect ? 4.5 : 2.5);
       } else if (e.type === 'bounce' && e.phase === 'rally') {
         this.marker.position.set(e.x, 0.02, e.z);
-        this.marker.userData.life = 0.8;
+        this.marker.userData.life = MARKER_LIFE;
         this.marker.visible = true;
       }
     }
@@ -55,26 +59,28 @@ export class View {
 
   render(game, alpha, dt) {
     this.time += dt;
-    const lerp = (a, b) => a + (b - a) * alpha;
     const b = game.ball;
     const pb = game.prevBall;
-    const bx = lerp(pb.x, b.x);
-    const by = lerp(pb.y, b.y);
-    const bz = lerp(pb.z, b.z);
+    const bx = lerp(pb.x, b.x, alpha);
+    const by = lerp(pb.y, b.y, alpha);
+    const bz = lerp(pb.z, b.z, alpha);
     this.ball.position.set(bx, by, bz);
     this.ball.visible = game.phase !== 'idle';
     this.shadows.set(2, bx, bz, game.phase === 'idle' ? 0 : 0.34 / (1 + by * 0.25));
 
-    game.players.forEach((player, side) => {
+    const ctx = this.animContext;
+    Object.assign(ctx, { ballX: bx, phase: game.phase, time: this.time, dt });
+    for (let side = 0; side < 2; side++) {
+      const player = game.players[side];
       const prev = game.prevPlayers[side];
-      const x = lerp(prev.x, player.x);
-      const z = lerp(prev.z, player.z);
-      animateCharacter(this.characters[side], player, {
-        x, z, facing: side === 0 ? -1 : 1, ballX: bx, phase: game.phase,
-        isServer: game.score.server === side, time: this.time, dt,
-      });
-      this.shadows.set(side, x, z, 1.1);
-    });
+      ctx.x = lerp(prev.x, player.x, alpha);
+      ctx.z = lerp(prev.z, player.z, alpha);
+      ctx.facing = -sideDir(side);
+      ctx.serving = game.isServing(side);
+      animateCharacter(this.characters[side], player, ctx);
+      this.shadows.set(side, ctx.x, ctx.z, 1.1);
+    }
+    this.shadows.commit();
 
     const human = game.players[0];
     const ring = this.chargeRing;
@@ -85,7 +91,7 @@ export class View {
 
     if (this.marker.userData.life > 0) {
       this.marker.userData.life -= dt;
-      this.marker.material.opacity = Math.max(0, this.marker.userData.life / 0.8);
+      this.marker.material.opacity = Math.max(0, this.marker.userData.life / MARKER_LIFE);
       this.marker.visible = this.marker.userData.life > 0;
     }
     this.particles.update(dt);

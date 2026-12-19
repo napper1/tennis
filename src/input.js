@@ -1,4 +1,5 @@
 // Touch, mouse and keyboard mapped to one input state: { moveX, moveY, charging } plus swing events.
+import { clamp, clampLength } from './utils.js';
 const JOYSTICK_RADIUS = 55;
 const SWIPE_DISTANCE = 30;
 const HOLD_DELAY = 0.18;
@@ -60,7 +61,7 @@ export class InputManager {
     if (!isMouse && e.clientX < window.innerWidth / 2) {
       if (this.stick) return;
       this.stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY };
-      this.showJoystick(e.clientX, e.clientY, 0, 0);
+      this.showJoystick(e.clientX, e.clientY);
       return;
     }
     if (isMouse && e.button !== 0) return;
@@ -76,15 +77,8 @@ export class InputManager {
 
   onPointerMove(e) {
     if (this.stick?.id === e.pointerId) {
-      let dx = (e.clientX - this.stick.x0) / JOYSTICK_RADIUS;
-      let dy = (e.clientY - this.stick.y0) / JOYSTICK_RADIUS;
-      const length = Math.hypot(dx, dy);
-      if (length > 1) {
-        dx /= length;
-        dy /= length;
-      }
-      this.stickVector = [dx, dy];
-      this.showJoystick(this.stick.x0, this.stick.y0, dx, dy);
+      this.stickVector = clampLength((e.clientX - this.stick.x0) / JOYSTICK_RADIUS, (e.clientY - this.stick.y0) / JOYSTICK_RADIUS);
+      this.moveKnob(...this.stickVector);
       this.emitMove();
       return;
     }
@@ -150,8 +144,11 @@ export class InputManager {
     }
   }
 
+  // Holding left or right while swinging angles the shot (left wins if both are held).
   keyAim() {
-    return this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? -0.6 : this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 0.6 : 0;
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) return -0.6;
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) return 0.6;
+    return 0;
   }
 
   emitMove() {
@@ -160,24 +157,24 @@ export class InputManager {
       x += MOVE_KEYS[code][0];
       y += MOVE_KEYS[code][1];
     }
-    const length = Math.hypot(x, y);
-    if (length > 1) {
-      x /= length;
-      y /= length;
-    }
-    this.onChange({ moveX: x, moveY: y });
+    const [moveX, moveY] = clampLength(x, y);
+    this.onChange({ moveX, moveY });
   }
 
   emitCharging() {
     this.onChange({ charging: !!this.swingTouch?.charging || this.keyCharging });
   }
 
-  showJoystick(x, y, dx, dy) {
+  showJoystick(x, y) {
     const view = this.joystickView;
     view.classList.remove('hidden');
     view.style.left = `${x}px`;
     view.style.top = `${y}px`;
-    view.firstElementChild.style.transform = `translate(${dx * JOYSTICK_RADIUS * 0.6}px, ${dy * JOYSTICK_RADIUS * 0.6}px)`;
+    this.moveKnob(0, 0);
+  }
+
+  moveKnob(dx, dy) {
+    this.joystickView.firstElementChild.style.transform = `translate(${dx * JOYSTICK_RADIUS * 0.6}px, ${dy * JOYSTICK_RADIUS * 0.6}px)`;
   }
 }
 
@@ -187,5 +184,5 @@ function swipeType(dx, dy) {
 }
 
 function aimFromSwipe(dx) {
-  return Math.max(-1, Math.min(1, dx / AIM_SWIPE));
+  return clamp(dx / AIM_SWIPE, -1, 1);
 }

@@ -25,6 +25,6 @@ export function isInServiceBox(x, z, side, boxSign, courtCfg, ballRadius = 0) {
 
 // Serve geometry for a point: where the server stands and which box is the target.
 export function serveLayout(server, deuceCourt) {
-  const serverXSign = (deuceCourt ? 1 : -1) * (server === 0 ? 1 : -1);
+  const serverXSign = (deuceCourt ? 1 : -1) * sideDir(server);
   return { serverXSign, boxSign: -serverXSign };
 }

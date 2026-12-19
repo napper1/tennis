@@ -1,16 +1,11 @@
 // Player entity: movement, contact rating and shot generation. Renderer-independent.
 import { sideDir } from './court.js';
 import { solveShot } from './physics.js';
+import { clamp, clampLength } from './utils.js';
 
-export const CHARACTERS = {
-  zip: { name: 'Zip', build: 'quick' },
-  bolt: { name: 'Bolt', build: 'tall' },
-};
-
-export function createPlayer(side, character) {
+export function createPlayer(side) {
   return {
     side,
-    character,
     x: 0,
     z: sideDir(side) * 13,
     vx: 0,
@@ -34,22 +29,21 @@ export function placePlayer(player, x, z) {
   player.vz = 0;
 }
 
-export function movePlayer(player, move, speedScale, dt, cfg) {
+// Seconds from the toss to its highest point, where a serve is timed.
+export function tossApexTime(cfg) {
+  return cfg.serve.tossSpeed / cfg.ball.gravity;
+}
+
+export function movePlayer(player, moveX, moveZ, speedScale, dt, cfg) {
   const P = cfg.player;
-  let mx = move.x;
-  let mz = move.z;
-  const length = Math.hypot(mx, mz);
-  if (length > 1) {
-    mx /= length;
-    mz /= length;
-  }
+  const [mx, mz] = clampLength(moveX, moveZ);
   const maxSpeed = P.maxSpeed * speedScale * (player.charging ? P.chargeSpeedFactor : 1);
   const blend = Math.min(1, P.accel * dt);
   player.vx += (mx * maxSpeed - player.vx) * blend;
   player.vz += (mz * maxSpeed - player.vz) * blend;
   player.x = clamp(player.x + player.vx * dt, -P.maxX, P.maxX);
-  const z = player.z + player.vz * dt;
-  player.z = player.side === 0 ? clamp(z, P.netGap, P.maxDepth) : clamp(z, -P.maxDepth, -P.netGap);
+  const dir = sideDir(player.side);
+  player.z = dir * clamp((player.z + player.vz * dt) * dir, P.netGap, P.maxDepth);
 }
 
 // Geometry of the ball relative to the player. tca > 0: ball still coming (early), < 0: passed (late).
@@ -93,17 +87,16 @@ export function computeShot(player, ball, swing, contact, rating, cfg, rng, aim 
   const quality = contactQuality(contact, cfg);
   const towards = sideDir(1 - player.side);
 
-  let speed = (shot.speed + S.chargeSpeedBonus * power) * (0.75 + 0.25 * quality);
+  const { speed, errorSd } = applyRating(
+    (shot.speed + S.chargeSpeedBonus * power) * (0.75 + 0.25 * quality),
+    (aim.errorSd ?? T.baseAimError) + (1 - quality) * T.qualityAimError,
+    rating,
+    power,
+    T,
+  );
   let targetX = aim.targetX ?? contact.offsetX * S.aimGain + (swing.dx || 0) * S.swipeGain;
-  let errorSd = (aim.errorSd ?? T.baseAimError) + (1 - quality) * T.qualityAimError;
-
-  if (rating === 'perfect') {
-    speed *= T.perfectSpeed;
-    errorSd *= 0.5;
-  } else {
-    speed *= T.offSpeed;
-    errorSd = (errorSd + T.offAimError) * (1 + power * 0.6);
-    const leftSign = player.side === 0 ? -1 : 1;
+  if (rating !== 'perfect') {
+    const leftSign = -sideDir(player.side);
     targetX += (rating === 'early' ? leftSign : -leftSign) * T.offDrift;
   }
 
@@ -124,15 +117,13 @@ export function computeServe(player, ball, swing, rating, boxSign, cfg, rng, aim
   let targetX = aim.targetX ?? boxSign * mid + (swing.dx || 0) * 1.4;
   targetX = boxSign * clamp(targetX * boxSign, V.xMin, V.xMax);
 
-  let errorSd = aim.errorSd ?? cfg.timing.baseAimError;
-  let speed = V.speeds[type] + cfg.shots.chargeSpeedBonus * 0.6 * power;
-  if (rating === 'perfect') {
-    errorSd *= 0.5;
-    speed *= cfg.timing.perfectSpeed;
-  } else {
-    errorSd = (errorSd + cfg.timing.offAimError) * (1 + power * 0.6);
-    speed *= cfg.timing.offSpeed;
-  }
+  const { speed, errorSd } = applyRating(
+    V.speeds[type] + cfg.shots.chargeSpeedBonus * 0.6 * power,
+    aim.errorSd ?? cfg.timing.baseAimError,
+    rating,
+    power,
+    cfg.timing,
+  );
   targetX += rng.gauss(errorSd);
   const depth = V.depth + rng.gauss(errorSd * 0.9);
   const spin = cfg.shots[type].spin;
@@ -142,6 +133,8 @@ export function computeServe(player, ball, swing, rating, boxSign, cfg, rng, aim
   return { ...velocity, spin, curve, target: { x: targetX, z: towards * depth } };
 }
 
-export function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
+// Perfect contact is faster and tighter; Early/Late is slower and looser, more so when charged.
+function applyRating(speed, errorSd, rating, power, T) {
+  if (rating === 'perfect') return { speed: speed * T.perfectSpeed, errorSd: errorSd * 0.5 };
+  return { speed: speed * T.offSpeed, errorSd: (errorSd + T.offAimError) * (1 + power * 0.6) };
 }

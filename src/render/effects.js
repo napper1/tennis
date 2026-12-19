@@ -1,6 +1,8 @@
 // Cheap effects: blob shadows (one instanced mesh), hit particles, charge ring, bounce marker.
 import * as THREE from 'three';
 
+export const MARKER_LIFE = 0.8;
+
 function radialTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 64;
@@ -28,6 +30,10 @@ export class Shadows {
   set(index, x, z, size) {
     this.matrix.makeScale(size, 1, size).setPosition(x, 0.015, z);
     this.mesh.setMatrixAt(index, this.matrix);
+  }
+
+  // Uploads all matrices set this frame in one go.
+  commit() {
     this.mesh.instanceMatrix.needsUpdate = true;
   }
 }
@@ -45,28 +51,40 @@ export class Particles {
     this.points = new THREE.Points(geometry, new THREE.PointsMaterial({ size: 0.16, vertexColors: true, transparent: true, depthWrite: false }));
     this.points.frustumCulled = false;
     this.next = 0;
+    this.alive = 0;
+    this.color = new THREE.Color();
     this.positions.fill(-100);
     scene.add(this.points);
   }
 
   burst(x, y, z, count, color, speed) {
-    const c = new THREE.Color(color);
+    const c = this.color.set(color);
     for (let n = 0; n < count; n++) {
       const i = this.next;
+      const j = i * 3;
       this.next = (this.next + 1) % this.max;
-      this.positions.set([x, y, z], i * 3);
+      this.positions[j] = x;
+      this.positions[j + 1] = y;
+      this.positions[j + 2] = z;
       const a = Math.random() * Math.PI * 2;
       const up = Math.random();
-      this.velocities.set([Math.cos(a) * speed * (1 - up * 0.5), up * speed, Math.sin(a) * speed * (1 - up * 0.5)], i * 3);
-      c.toArray(this.colors, i * 3);
+      const outward = speed * (1 - up * 0.5);
+      this.velocities[j] = Math.cos(a) * outward;
+      this.velocities[j + 1] = up * speed;
+      this.velocities[j + 2] = Math.sin(a) * outward;
+      c.toArray(this.colors, j);
       this.life[i] = 0.45 + Math.random() * 0.2;
     }
+    this.alive = this.max;
     this.points.geometry.attributes.color.needsUpdate = true;
   }
 
   update(dt) {
+    if (this.alive === 0) return;
+    let alive = 0;
     for (let i = 0; i < this.max; i++) {
       if (this.life[i] <= 0) continue;
+      alive++;
       this.life[i] -= dt;
       const j = i * 3;
       this.velocities[j + 1] -= 9 * dt;
@@ -75,6 +93,7 @@ export class Particles {
       this.positions[j + 2] += this.velocities[j + 2] * dt;
       if (this.life[i] <= 0) this.positions[j + 1] = -100;
     }
+    this.alive = alive;
     this.points.geometry.attributes.position.needsUpdate = true;
   }
 }
