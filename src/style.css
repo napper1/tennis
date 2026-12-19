@@ -4,6 +4,7 @@
   --orange: #ff8a3d;
   --purple: #8b5cf6;
   --lime: #d4f03c;
+  --callout-fill: linear-gradient(180deg, #fff7a8 0%, #ffd23f 45%, #ff8a3d 100%);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -50,38 +51,56 @@ button {
   left: 50%;
   transform: translateX(-50%);
   background: rgba(20, 40, 75, 0.82);
-  border-radius: 10px;
-  padding: 4px 6px;
-  font-weight: 800;
-  font-size: 14px;
-  line-height: 1.25;
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+  border: 3px solid var(--cream);
+  border-radius: 12px;
+  padding: 4px 8px;
+  font-weight: 900;
+  font-size: 20px;
+  line-height: 1.2;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.3);
   transition: opacity 0.25s;
 }
 #scoreboard.live { opacity: 0; }
-#scoreboard .row { display: grid; grid-template-columns: 10px 44px 22px 32px; align-items: center; gap: 4px; }
-#scoreboard .dot { width: 8px; height: 8px; border-radius: 50%; }
+#scoreboard .row { display: grid; grid-template-columns: 12px 56px 30px 46px; align-items: center; gap: 5px; }
+#scoreboard .dot { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--cream); }
 #scoreboard .near .dot { background: var(--orange); }
 #scoreboard .far .dot { background: var(--purple); }
 #scoreboard .games { text-align: center; background: rgba(255, 255, 255, 0.12); border-radius: 4px; }
-#scoreboard .points { text-align: center; color: var(--lime); }
+#scoreboard .points { text-align: center; color: var(--lime); font-size: 24px; -webkit-text-stroke: 1.5px var(--ink); paint-order: stroke fill; }
 #scoreboard .serving .name::after { content: ' \2022'; color: var(--lime); }
 
+/* Big outlined callouts with a gradient fill, popping in over the court. */
 #call {
   position: absolute;
-  top: 30%;
+  top: 28%;
   left: 50%;
   transform: translateX(-50%);
   font-weight: 900;
-  font-size: 26px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--cream);
-  text-shadow: 0 2px 0 var(--ink);
+  font-size: clamp(34px, 10vh, 68px);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  color: var(--ink);
+  -webkit-text-stroke: 0.16em var(--ink);
+  filter: drop-shadow(0 5px 0 var(--ink));
   opacity: 0;
   transition: opacity 0.2s;
 }
-#call.show { opacity: 1; }
+/* The gradient sits on top of the ink-stroked text, so the stroke only shows as an outline. */
+#call::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  background: var(--callout-fill);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 0;
+}
+#call.show { opacity: 1; animation: call-pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes call-pop {
+  0% { transform: translateX(-50%) scale(0.4); }
+  100% { transform: translateX(-50%) scale(1); }
+}
 
 .icon-btn {
   position: absolute;
@@ -102,17 +121,19 @@ button {
   left: 0;
   top: 0;
   font-weight: 900;
-  font-size: 22px;
+  font-size: 26px;
   color: var(--cream);
-  text-shadow: 0 2px 0 var(--ink), 0 0 8px rgba(0, 0, 0, 0.35);
+  -webkit-text-stroke: 0.16em var(--ink);
+  paint-order: stroke fill;
+  filter: drop-shadow(0 3px 0 var(--ink));
   transform: translate(-50%, -100%);
   opacity: 0;
   white-space: nowrap;
 }
 #rating.pop { animation: pop 0.7s ease-out forwards; }
-#rating.perfect { color: var(--lime); font-size: 28px; }
+#rating.perfect { color: var(--lime); font-size: 32px; }
 #rating.miss { color: #ff8f8f; }
-#rating.smash { color: #ff4fa3; font-size: 34px; }
+#rating.smash { color: #ff4fa3; font-size: 40px; }
 @keyframes pop {
   0% { opacity: 0; transform: translate(-50%, -60%) scale(0.6); }
   15% { opacity: 1; transform: translate(-50%, -100%) scale(1.15); }
@@ -185,12 +206,14 @@ button {
 
 .logo {
   margin: 0;
-  font-size: clamp(40px, 11vh, 72px);
+  font-size: clamp(44px, 13vh, 84px);
   font-weight: 900;
   line-height: 0.95;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   color: var(--cream);
-  text-shadow: 0 4px 0 var(--ink);
+  -webkit-text-stroke: 0.12em var(--ink);
+  paint-order: stroke fill;
+  filter: drop-shadow(0 6px 0 var(--ink));
 }
 .logo span { color: var(--lime); margin-left: 0.12em; }
 h2 { margin: 0; font-size: 30px; font-weight: 900; text-shadow: 0 3px 0 var(--ink); }

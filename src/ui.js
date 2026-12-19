@@ -192,6 +192,10 @@ export class UI {
     if (!text) return;
     const el = this.el.call;
     el.textContent = text;
+    el.dataset.text = text;
+    // Restart the pop animation even if a call is already showing.
+    el.classList.remove('show');
+    void el.offsetWidth;
     el.classList.add('show');
     this.callTimer = 1.3;
   }

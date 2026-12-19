@@ -1,13 +1,32 @@
 // Two original low-poly characters built from primitives, with procedural animation.
 import * as THREE from 'three';
 import { vertexColored, mergeColored } from './geometry.js';
+import { toon, outline } from './toon.js';
 
 export const LOOKS = {
-  zip: { scale: 0.92, shirt: '#ff8a3d', shorts: '#1f6f78', skin: '#f2c29b', hair: '#3b2416', band: '#d4f03c', legLength: 0.7, armLength: 0.56, hairStyle: 'spikes' },
-  bolt: { scale: 1.12, shirt: '#8b5cf6', shorts: '#f4f1e8', skin: '#a8714f', hair: '#14110f', band: '#ff5f8f', legLength: 0.86, armLength: 0.66, hairStyle: 'flattop' },
+  zip: { scale: 0.95, shirt: '#ff8a3d', shorts: '#1f6f78', skin: '#f2c29b', hair: '#3b2416', band: '#d4f03c', shoes: '#f4f1e8', legLength: 0.6, armLength: 0.5, hairStyle: 'spikes' },
+  bolt: { scale: 1.12, shirt: '#8b5cf6', shorts: '#f4f1e8', skin: '#a8714f', hair: '#14110f', band: '#ff5f8f', shoes: '#ff5f8f', legLength: 0.72, armLength: 0.58, hairStyle: 'flattop' },
 };
 
-const lambert = (color) => new THREE.MeshLambertMaterial({ color, flatShading: true });
+// Oversized heads, hands and shoes give the chunky cartoon proportions.
+const HEAD_SCALE = 1.5;
+const HAND_RADIUS = 0.1;
+
+const toonColored = () => toon({ vertexColors: true });
+const part = (geometry, material) => outline(new THREE.Mesh(geometry, material));
+
+function legGeometry(look) {
+  const leg = vertexColored(new THREE.BoxGeometry(0.17, look.legLength, 0.19).translate(0, -look.legLength / 2, 0), look.skin);
+  const shoe = vertexColored(new THREE.BoxGeometry(0.24, 0.14, 0.34).translate(0, -look.legLength + 0.02, 0.06), look.shoes);
+  return mergeColored([leg, shoe]);
+}
+
+function armGeometry(look) {
+  const sleeve = vertexColored(new THREE.BoxGeometry(0.16, 0.2, 0.16).translate(0, -0.08, 0), look.shirt);
+  const arm = vertexColored(new THREE.BoxGeometry(0.12, look.armLength, 0.12).translate(0, -look.armLength / 2, 0), look.skin);
+  const hand = vertexColored(new THREE.IcosahedronGeometry(HAND_RADIUS, 1).translate(0, -look.armLength, 0), '#fbf6ea');
+  return mergeColored([sleeve, arm, hand]);
+}
 
 function racketGeometry() {
   const handle = vertexColored(new THREE.CylinderGeometry(0.025, 0.03, 0.26, 6).translate(0, -0.13, 0), '#2b2b2b');
@@ -23,12 +42,12 @@ export function createCharacter(key) {
   body.scale.setScalar(look.scale);
   root.add(body);
 
-  const legGeo = new THREE.BoxGeometry(0.16, look.legLength, 0.18).translate(0, -look.legLength / 2, 0);
-  const legMat = lambert(look.skin);
+  const legGeo = legGeometry(look);
+  const limbMat = toonColored();
   const legs = [-1, 1].map((s) => {
     const pivot = new THREE.Group();
     pivot.position.set(s * 0.12, look.legLength, 0);
-    pivot.add(new THREE.Mesh(legGeo, legMat));
+    pivot.add(part(legGeo, limbMat));
     body.add(pivot);
     return pivot;
   });
@@ -36,29 +55,29 @@ export function createCharacter(key) {
   const torso = new THREE.Group();
   torso.position.y = look.legLength;
   body.add(torso);
-  const shorts = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.28).translate(0, 0.05, 0), lambert(look.shorts));
-  const shirt = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.5, 0.3).translate(0, 0.38, 0), lambert(look.shirt));
-  torso.add(shorts, shirt);
+  const shorts = vertexColored(new THREE.BoxGeometry(0.44, 0.22, 0.3).translate(0, 0.05, 0), look.shorts);
+  const shirt = vertexColored(new THREE.BoxGeometry(0.48, 0.5, 0.32).translate(0, 0.38, 0), look.shirt);
+  torso.add(part(mergeColored([shorts, shirt]), limbMat));
 
   const head = new THREE.Group();
-  head.position.y = 0.82;
+  head.position.y = 0.92;
+  head.scale.setScalar(HEAD_SCALE);
   torso.add(head);
-  head.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 1), lambert(look.skin)));
-  head.add(new THREE.Mesh(hairGeometry(look), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
+  head.add(part(new THREE.IcosahedronGeometry(0.2, 2), toon({ color: look.skin })));
+  head.add(new THREE.Mesh(hairGeometry(look), toonColored()));
 
-  const armGeo = new THREE.BoxGeometry(0.12, look.armLength, 0.12).translate(0, -look.armLength / 2, 0);
-  const armMat = lambert(look.skin);
+  const armGeo = armGeometry(look);
   const arms = [-1, 1].map((s) => {
     const pivot = new THREE.Group();
     pivot.rotation.order = 'YXZ';
-    pivot.position.set(s * 0.3, 0.6, 0);
-    pivot.add(new THREE.Mesh(armGeo, armMat));
+    pivot.position.set(s * 0.31, 0.6, 0);
+    pivot.add(part(armGeo, limbMat));
     torso.add(pivot);
     return pivot;
   });
   // Racket in the right hand. The character faces +z, so its right side is -x.
   const racketArm = arms[0];
-  const racket = new THREE.Mesh(racketGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  const racket = new THREE.Mesh(racketGeometry(), toon({ vertexColors: true, side: THREE.DoubleSide }));
   racket.position.y = -look.armLength;
   racket.rotation.x = -0.4;
   racketArm.add(racket);
