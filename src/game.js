@@ -113,7 +113,8 @@ export class Game {
 
   holdBallForServe() {
     const server = this.players[this.score.server];
-    Object.assign(this.ball, { x: server.x + 0.25, y: 1.0, z: server.z, vx: 0, vy: 0, vz: 0, spin: 0, curve: 0 });
+    // Held on the server's left, the side of the toss hand.
+    Object.assign(this.ball, { x: server.x - sideDir(this.score.server) * 0.25, y: 1.0, z: server.z, vx: 0, vy: 0, vz: 0, spin: 0, curve: 0 });
   }
 
   // Advances by real elapsed seconds using a fixed-step accumulator. Returns the interpolation alpha.

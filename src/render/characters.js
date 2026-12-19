@@ -1,104 +1,36 @@
-// Two original low-poly characters built from primitives, with procedural animation.
+// The two players: box figures from the shared rig, with procedural animation.
 import * as THREE from 'three';
-import { vertexColored, mergeColored } from './geometry.js';
-import { toon, outline } from './toon.js';
+import { buildFigure, buildRacket } from './rig.js';
 
 export const LOOKS = {
-  zip: { scale: 0.95, shirt: '#ff8a3d', shorts: '#1f6f78', skin: '#f2c29b', hair: '#3b2416', band: '#d4f03c', shoes: '#f4f1e8', legLength: 0.6, armLength: 0.5, hairStyle: 'spikes' },
-  bolt: { scale: 1.12, shirt: '#8b5cf6', shorts: '#f4f1e8', skin: '#a8714f', hair: '#14110f', band: '#ff5f8f', shoes: '#ff5f8f', legLength: 0.72, armLength: 0.58, hairStyle: 'flattop' },
+  zip: {
+    skin: '#f0c29b', hair: 'short', hairColor: '#5b3a29', mood: 'smile', accessory: 'visor', accessoryColor: '#d8f04a',
+    top: '#f28c38', topKind: 'polo', collar: '#fbf4de', sleeveLength: 22, band: '#d8f04a', back: { name: 'ZIP', number: '7' },
+    bottom: '#1f5a66', shortLength: 22, shortStripe: '#ffffff', sockStripe: '#f28c38', shoe: '#ffffff', sole: '#f28c38',
+    racket: { frame: '#e8553f', grip: '#2b2a3a' },
+  },
+  bolt: {
+    skin: '#8a5a3c', hair: 'hightop', hairColor: '#1d1620', mood: 'smile', cheek: '#d4607a',
+    accessory: 'headband', accessoryColor: '#f27bb5', accessoryStripe: '#ffffff',
+    top: '#7c4ddb', topKind: 'tank', sideStripe: '#ffffff', sleeveLength: 8, band: '#f27bb5',
+    skirt: { color: '#ffffff', length: 26, trim: '#7c4ddb' }, sockStripe: '#7c4ddb', shoe: '#f27bb5', sole: '#ffffff',
+    racket: { frame: '#7c4ddb', grip: '#2b2a3a' },
+  },
 };
-
-// Oversized heads, hands and shoes give the chunky cartoon proportions.
-const HEAD_SCALE = 1.5;
-const HAND_RADIUS = 0.1;
-
-const toonColored = () => toon({ vertexColors: true });
-const part = (geometry, material) => outline(new THREE.Mesh(geometry, material));
-
-function legGeometry(look) {
-  const leg = vertexColored(new THREE.BoxGeometry(0.17, look.legLength, 0.19).translate(0, -look.legLength / 2, 0), look.skin);
-  const shoe = vertexColored(new THREE.BoxGeometry(0.24, 0.14, 0.34).translate(0, -look.legLength + 0.02, 0.06), look.shoes);
-  return mergeColored([leg, shoe]);
-}
-
-function armGeometry(look) {
-  const sleeve = vertexColored(new THREE.BoxGeometry(0.16, 0.2, 0.16).translate(0, -0.08, 0), look.shirt);
-  const arm = vertexColored(new THREE.BoxGeometry(0.12, look.armLength, 0.12).translate(0, -look.armLength / 2, 0), look.skin);
-  const hand = vertexColored(new THREE.IcosahedronGeometry(HAND_RADIUS, 1).translate(0, -look.armLength, 0), '#fbf6ea');
-  return mergeColored([sleeve, arm, hand]);
-}
-
-function racketGeometry() {
-  const handle = vertexColored(new THREE.CylinderGeometry(0.025, 0.03, 0.26, 6).translate(0, -0.13, 0), '#2b2b2b');
-  const frame = vertexColored(new THREE.TorusGeometry(0.15, 0.022, 5, 14).scale(1, 1.25, 1).translate(0, -0.46, 0), '#f25f5c');
-  const strings = vertexColored(new THREE.CircleGeometry(0.14, 12).scale(1, 1.25, 1).translate(0, -0.46, 0), '#f4f1e8');
-  return mergeColored([handle, frame, strings]);
-}
 
 export function createCharacter(key) {
   const look = LOOKS[key];
-  const root = new THREE.Group();
-  const body = new THREE.Group();
-  body.scale.setScalar(look.scale);
-  root.add(body);
-
-  const legGeo = legGeometry(look);
-  const limbMat = toonColored();
-  const legs = [-1, 1].map((s) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(s * 0.12, look.legLength, 0);
-    pivot.add(part(legGeo, limbMat));
-    body.add(pivot);
-    return pivot;
-  });
-
-  const torso = new THREE.Group();
-  torso.position.y = look.legLength;
-  body.add(torso);
-  const shorts = vertexColored(new THREE.BoxGeometry(0.44, 0.22, 0.3).translate(0, 0.05, 0), look.shorts);
-  const shirt = vertexColored(new THREE.BoxGeometry(0.48, 0.5, 0.32).translate(0, 0.38, 0), look.shirt);
-  torso.add(part(mergeColored([shorts, shirt]), limbMat));
-
-  const head = new THREE.Group();
-  head.position.y = 0.92;
-  head.scale.setScalar(HEAD_SCALE);
-  torso.add(head);
-  head.add(part(new THREE.IcosahedronGeometry(0.2, 2), toon({ color: look.skin })));
-  head.add(new THREE.Mesh(hairGeometry(look), toonColored()));
-
-  const armGeo = armGeometry(look);
-  const arms = [-1, 1].map((s) => {
-    const pivot = new THREE.Group();
-    pivot.rotation.order = 'YXZ';
-    pivot.position.set(s * 0.31, 0.6, 0);
-    pivot.add(part(armGeo, limbMat));
-    torso.add(pivot);
-    return pivot;
-  });
-  // Racket in the right hand. The character faces +z, so its right side is -x.
-  const racketArm = arms[0];
-  const racket = new THREE.Mesh(racketGeometry(), toon({ vertexColors: true, side: THREE.DoubleSide }));
-  racket.position.y = -look.armLength;
+  const figure = buildFigure(look);
+  // Racket in the right hand, tipped forward off the line of the forearm.
+  const racket = buildRacket(look.racket);
   racket.rotation.x = -0.4;
-  racketArm.add(racket);
-
-  // Everything but the ink outlines throws a shadow.
-  root.traverse((object) => {
-    if (object.isMesh && object.material.side !== THREE.BackSide) object.castShadow = true;
-  });
-
+  figure.elbows[0].add(racket);
   return {
-    root,
-    body,
-    torso,
-    head,
-    legs,
-    arms,
-    racketArm,
-    tossArm: arms[1],
-    look,
+    ...figure,
+    racketArm: figure.arms[0],
+    tossArm: figure.arms[1],
     // Joints eased toward their pose each frame; the legs come first and follow faster.
-    joints: [...legs, torso, head, ...arms],
+    joints: [...figure.legs, figure.torso, figure.head, ...figure.arms, ...figure.elbows],
     shown: null,
     yaw: null,
     lunge: { x: 0, z: 0, time: 99 },
@@ -108,22 +40,10 @@ export function createCharacter(key) {
   };
 }
 
-function hairGeometry(look) {
-  const parts = [];
-  if (look.hairStyle === 'spikes') {
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2;
-      const cone = new THREE.ConeGeometry(0.07, 0.2, 4);
-      cone.rotateX(-0.6).rotateY(a).translate(Math.sin(a) * 0.1, 0.2, Math.cos(a) * 0.1 - 0.03);
-      parts.push(vertexColored(cone, look.hair));
-    }
-  } else {
-    parts.push(vertexColored(new THREE.BoxGeometry(0.36, 0.2, 0.34).translate(0, 0.22, -0.02), look.hair));
-  }
-  parts.push(vertexColored(new THREE.CylinderGeometry(0.205, 0.205, 0.06, 10).translate(0, 0.07, 0), look.band));
-  // Eyes on the front (+z) of the head.
-  for (const s of [-1, 1]) parts.push(vertexColored(new THREE.BoxGeometry(0.045, 0.07, 0.02).translate(s * 0.075, 0.0, 0.19), '#14110f'));
-  return mergeColored(parts);
+// World position of a ball held in the off hand.
+export function heldBallPosition(c, target) {
+  c.root.updateMatrixWorld(true);
+  return c.elbows[1].localToWorld(target.set(0, -0.46, 0.03));
 }
 
 const SWING_DURATION = 0.34;
@@ -221,13 +141,14 @@ function poseCharacter(c, player, ctx, speed, dive) {
 
   // Reset to a ready stance.
   const crouch = player.charging ? 0.12 : 0.05;
-  c.body.position.y = -crouch * c.look.scale;
+  c.body.position.y = -crouch;
   c.torso.rotation.set(0.12, 0, 0);
   c.head.rotation.set(0, 0, 0);
-  c.legs[0].rotation.set(0, 0, 0);
-  c.legs[1].rotation.set(0, 0, 0);
-  c.arms[0].rotation.set(-0.5, 0, -0.25);
-  c.arms[1].rotation.set(-0.5, 0, 0.25);
+  c.legs[0].rotation.set(0, 0, -0.1);
+  c.legs[1].rotation.set(0, 0, 0.1);
+  c.racketArm.rotation.set(-0.2, 0, -0.45);
+  c.tossArm.rotation.set(-0.3, 0, 0.3);
+  bendElbows(c, -2.1, -0.6);
 
   if (speed > 0.3) {
     const amount = Math.min(1, speed / 4);
@@ -248,6 +169,7 @@ function poseCharacter(c, player, ctx, speed, dive) {
     c.legs[1].rotation.x = -0.15;
     c.racketArm.rotation.set(-2.9, 0, -0.1);
     c.tossArm.rotation.set(-2.5, 0, 0.5);
+    bendElbows(c, 0, -0.2);
     return;
   }
 
@@ -260,17 +182,26 @@ function poseCharacter(c, player, ctx, speed, dive) {
 
   if (player.charging) {
     c.racketArm.rotation.set(-1.0, -1.6 * c.swingSide, 0);
+    bendElbows(c, -0.4, -0.6);
     c.torso.rotation.y = 0.5 * c.swingSide;
     return;
   }
   // Racket drawn back as the ball arrives, so the swing starts from a wind-up.
   if (preparing) {
     c.racketArm.rotation.set(-1.35, c.swingSide > 0 ? -2.7 : 2.6, 0);
+    bendElbows(c, -0.5, -0.6);
     c.torso.rotation.y = -0.6 * c.swingSide;
   }
 }
 
+// Elbow bends for the racket arm and the off arm; 0 is a straight arm.
+function bendElbows(c, racket, off) {
+  c.elbows[0].rotation.set(racket, 0, 0);
+  c.elbows[1].rotation.set(off, 0, 0);
+}
+
 function poseSwing(c, t, type) {
+  bendElbows(c, -0.25, -0.6);
   const full = 1 - (1 - t) ** 2;
   const overhead = type === 'serve' || type === 'smash';
   const ease = overhead ? full : CONTACT_POINT + (1 - CONTACT_POINT) * full;
@@ -292,20 +223,24 @@ function poseServe(c, tossing) {
   if (tossing) {
     c.tossArm.rotation.set(-2.9, 0, 0.1);
     c.racketArm.rotation.set(-2.6, 0.3, -0.6);
+    bendElbows(c, -2.2, 0);
     c.torso.rotation.x = -0.15;
   } else {
     c.tossArm.rotation.set(-0.9, 0, 0.2);
     c.racketArm.rotation.set(-0.7, -0.5, 0);
+    bendElbows(c, -0.6, -0.5);
   }
 }
 
 function poseCelebrate(c, t) {
+  bendElbows(c, -0.15, -0.15);
   c.arms.forEach((arm, i) => arm.rotation.set(-2.9 + Math.sin(t * 12) * 0.15, 0, (i === 0 ? -1 : 1) * 0.35));
   c.body.position.y += Math.abs(Math.sin(t * 7)) * 0.28;
   c.head.rotation.x = -0.25;
 }
 
 function poseSad(c) {
+  bendElbows(c, -0.1, -0.1);
   c.torso.rotation.x = 0.4;
   c.head.rotation.x = 0.5;
   c.arms.forEach((arm, i) => arm.rotation.set(0.1, 0, (i === 0 ? -1 : 1) * 0.05));
