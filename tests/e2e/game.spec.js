@@ -110,7 +110,8 @@ test.describe('Rally Pop', () => {
   });
 
   test('a full match can be played with touch controls only', async ({ page }) => {
-    test.setTimeout(330_000);
+    // Every touch is a CDP round trip, and software WebGL makes each frame slower.
+    test.setTimeout(process.env.PW_SOFTWARE_GL ? 900_000 : 330_000);
     await startMatch(page);
     await freeze(page);
     await page.evaluate(() => window.__game.setSeed(8));
