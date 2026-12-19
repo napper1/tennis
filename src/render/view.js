@@ -1,7 +1,7 @@
 // Ties the renderer, scene and entity visuals to the game state.
 import * as THREE from 'three';
 import { buildEnvironment } from './scene.js';
-import { createCamera, resizeCamera, updateCamera } from './camera.js';
+import { createCamera, resizeCamera, updateCamera, trackedPoints } from './camera.js';
 import { createCharacter, animateCharacter } from './characters.js';
 import { Shadows, BallShadow, Particles, createChargeRing, createBounceMarker, MARKER_LIFE } from './effects.js';
 import { ShotAids } from './aids.js';
@@ -75,7 +75,9 @@ export class View {
     const bz = lerp(pb.z, b.z, alpha);
     this.ball.position.set(bx, by, bz);
     this.ball.visible = game.phase !== 'idle';
-    this.ballShadow.set(bx, by, bz, game.phase !== 'idle');
+    // The held ball needs no shadow, and the toss lands on the server, so it gets a small one.
+    const tossed = game.phase === 'toss';
+    this.ballShadow.set(bx, by, bz, game.phase !== 'idle' && game.phase !== 'serve', tossed ? 0.45 : 1);
     this.aids.update(game, dt);
     this.trail.update(game, bx, by, bz, dt);
 
@@ -106,7 +108,8 @@ export class View {
       this.marker.visible = this.marker.userData.life > 0;
     }
     this.particles.update(dt);
-    updateCamera(this.camera, game.phase === 'idle' ? 0 : bx, dt);
+    const tracked = game.phase === 'idle' || game.phase === 'matchOver' ? null : trackedPoints(game, game.ball);
+    updateCamera(this.camera, tracked, dt);
     this.renderer.render(this.scene, this.camera);
   }
 

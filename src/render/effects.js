@@ -50,10 +50,10 @@ export class BallShadow {
   }
 
   // Shrinks and fades a little with height but never disappears.
-  set(x, height, z, visible) {
+  set(x, height, z, visible, scale = 1) {
     this.mesh.visible = visible;
     const lift = Math.min(1, height / 6);
-    const size = this.baseSize * (1 - 0.4 * lift);
+    const size = this.baseSize * scale * (1 - 0.4 * lift);
     // Stretched along z so it still reads as a round blob from the low camera.
     this.mesh.scale.set(size, 1, size * 1.5);
     this.mesh.position.set(x, 0.02, z);
