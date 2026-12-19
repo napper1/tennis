@@ -67,7 +67,7 @@ export const CONFIG = {
     swipeGain: 2.6,
     maxAimX: 3.6,
     minNetClearance: 0.12,
-    launchHeightError: 0.25,
+    launchHeightError: 0.5,
   },
 
   serve: {
@@ -95,10 +95,10 @@ export const CONFIG = {
 
   // AI tuning. `speed` scales player.maxSpeed; aimError is target scatter (m, sd).
   difficulty: {
-    easy: { reaction: 0.34, speed: 0.78, aimError: 0.95, timingSd: 0.075, variety: 0.2, openCourt: 0.15, serveError: 0.9 },
-    normal: { reaction: 0.22, speed: 0.9, aimError: 0.7, timingSd: 0.05, variety: 0.45, openCourt: 0.4, serveError: 0.6 },
-    hard: { reaction: 0.13, speed: 1.0, aimError: 0.5, timingSd: 0.03, variety: 0.75, openCourt: 0.7, serveError: 0.45 },
+    easy: { reaction: 0.34, speed: 0.78, aimError: 1.3, timingSd: 0.075, variety: 0.2, openCourt: 0.15, serveError: 0.9 },
+    normal: { reaction: 0.22, speed: 0.9, aimError: 1.2, timingSd: 0.05, variety: 0.45, openCourt: 0.4, serveError: 0.75 },
+    hard: { reaction: 0.13, speed: 1.0, aimError: 0.8, timingSd: 0.03, variety: 0.75, openCourt: 0.7, serveError: 0.45 },
   },
   // Scripted "competent" human stand-in used by tests and the simulation.
-  competent: { reaction: 0.2, speed: 1.0, aimError: 0.7, timingSd: 0.05, variety: 0.4, openCourt: 0.4, serveError: 0.6 },
+  competent: { reaction: 0.2, speed: 1.0, aimError: 1.2, timingSd: 0.05, variety: 0.4, openCourt: 0.4, serveError: 0.75 },
 };
