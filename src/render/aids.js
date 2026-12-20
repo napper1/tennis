@@ -1,10 +1,11 @@
-// On-court aids for reading the AI's shots: landing ring and hitting-spot marker.
+// On-court aids for reading the AI's shots: landing ring, hitting-spot marker and the player's reach ring.
 // A floater shows both on every difficulty, in the smash colour, with the spot at smash height.
+// A high-bouncing topspin shot gets a bigger landing ring and a hitting spot, in the kicker colour.
 import * as THREE from 'three';
 import { predictBallPath } from '../physics.js';
 
 const FADE_IN = 0.15;
-const COLORS = { landing: '#ff7a4d', contact: '#d4f03c', sitter: '#ff4fa3' };
+const COLORS = { landing: '#ff7a4d', contact: '#d4f03c', sitter: '#ff4fa3', kicker: '#ffd23c', reach: '#ffffff', inReach: '#7dff6a' };
 // Height (m) the smash spot marks: comfortably above smash height, on the way down.
 const SMASH_SPOT_HEIGHT = 2.2;
 
@@ -22,7 +23,10 @@ export class ShotAids {
     this.cfg = cfg;
     this.landing = flatMesh(new THREE.RingGeometry(0.22, 0.34, 28), COLORS.landing, scene);
     this.contact = flatMesh(new THREE.CircleGeometry(0.32, 24), COLORS.contact, scene);
+    const reach = cfg.player.human.reach;
+    this.reach = flatMesh(new THREE.RingGeometry(reach - 0.07, reach, 56), COLORS.reach, scene);
     this.sitter = false;
+    this.kicker = false;
     this.predictedHitId = -1;
     this.path = { landing: null, contact: null };
     this.age = 0;
@@ -36,10 +40,15 @@ export class ShotAids {
     if (aiShotIncoming && rally.hitId !== this.predictedHitId) {
       this.predictedHitId = rally.hitId;
       this.sitter = rally.shotType === 'float';
-      this.path = predictBallPath(game.ball, this.cfg, this.sitter ? SMASH_SPOT_HEIGHT : this.cfg.assist.contactHeight);
+      this.kicker = rally.shotType === 'topspin' && assist.landing;
+      // A smash is taken coming down; anything else is easiest as it comes up off the bounce.
+      this.path = this.sitter
+        ? predictBallPath(game.ball, this.cfg, SMASH_SPOT_HEIGHT)
+        : predictBallPath(game.ball, this.cfg, this.cfg.assist.contactHeight, { rising: true });
       this.age = 0;
-      this.landing.material.color.set(this.sitter ? COLORS.sitter : COLORS.landing);
-      this.contact.material.color.set(this.sitter ? COLORS.sitter : COLORS.contact);
+      this.landing.material.color.set(this.sitter ? COLORS.sitter : this.kicker ? COLORS.kicker : COLORS.landing);
+      this.contact.material.color.set(this.sitter ? COLORS.sitter : this.kicker ? COLORS.kicker : COLORS.contact);
+      this.landing.scale.setScalar(this.kicker ? 1.6 : 1);
     }
     this.age += dt;
     const fade = Math.min(1, this.age / FADE_IN);
@@ -51,10 +60,22 @@ export class ShotAids {
       this.landing.material.opacity = fade * (0.75 + 0.2 * Math.sin(this.age * 10));
     }
 
-    this.contact.visible = (assist.contact || this.sitter) && aiShotIncoming && !!contact;
+    const highBall = this.sitter || this.kicker;
+    this.contact.visible = (assist.contact || highBall) && aiShotIncoming && !!contact;
     if (this.contact.visible) {
       this.contact.position.set(contact.x, 0.022, contact.z);
-      this.contact.material.opacity = fade * (this.sitter ? 0.6 + 0.25 * Math.sin(this.age * 10) : 0.4);
+      this.contact.material.opacity = fade * (highBall ? 0.6 + 0.25 * Math.sin(this.age * 10) : 0.4);
+    }
+
+    // Turns green once the ball's hitting spot is inside the player's reach.
+    const spot = contact || landing;
+    this.reach.visible = assist.reach && aiShotIncoming && !!spot;
+    if (this.reach.visible) {
+      const player = game.players[0];
+      const inReach = Math.hypot(spot.x - player.x, spot.z - player.z) <= this.cfg.player.human.reach;
+      this.reach.position.set(player.x, 0.02, player.z);
+      this.reach.material.color.set(inReach ? COLORS.inReach : COLORS.reach);
+      this.reach.material.opacity = fade * (inReach ? 0.7 : 0.3);
     }
   }
 }
