@@ -16,7 +16,7 @@
     <div id="hud" class="hidden">
       <div id="scoreboard">
         <div class="row near"><span class="dot"></span><span class="name">Zip</span><span class="games" id="games-near">0</span><span class="points" id="points-near">0</span></div>
-        <div class="row far"><span class="dot"></span><span class="name">Bolt</span><span class="games" id="games-far">0</span><span class="points" id="points-far">0</span></div>
+        <div class="row far"><span class="dot"></span><span class="name" id="name-far">Bolt</span><span class="games" id="games-far">0</span><span class="points" id="points-far">0</span></div>
       </div>
       <div id="call"></div>
       <button id="pause-btn" class="icon-btn" aria-label="Pause">&#10074;&#10074;</button>
@@ -37,9 +37,36 @@
           <button data-level="hard">Hard</button>
         </div>
         <button id="start-btn" class="big-btn">Play</button>
-        <button id="title-mute-btn" class="small-btn">Sound: On</button>
+        <div class="btn-row">
+          <button id="tour-btn" class="small-btn tour-btn">Tour</button>
+          <button id="title-mute-btn" class="small-btn">Sound: On</button>
+        </div>
         <p class="help"><b>Left thumb</b> drag to move &middot; <b>Right thumb</b> tap = flat, swipe up = topspin, swipe down = slice, hold &amp; release = power</p>
         <p class="help desktop-help">Keys: WASD / arrows move &middot; click or J flat &middot; Q topspin &middot; E slice &middot; hold Space power</p>
+      </div>
+    </section>
+
+    <section id="tour-screen" class="screen hidden">
+      <div class="panel tour-panel">
+        <div class="tour-head">
+          <h2>Tour</h2>
+          <span id="tour-level" class="level-badge">Level 1</span>
+          <div class="xp-bar"><div id="xp-fill"></div></div>
+          <span id="tour-xp" class="xp-text"></span>
+        </div>
+        <div class="tour-body">
+          <div id="ladder" class="ladder" role="radiogroup" aria-label="Opponent"></div>
+          <div class="gear">
+            <h3>Racquet</h3>
+            <div id="gear-racquet" class="gear-row" role="radiogroup" aria-label="Racquet"></div>
+            <h3>Shoes</h3>
+            <div id="gear-shoes" class="gear-row" role="radiogroup" aria-label="Shoes"></div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="tour-back-btn" class="small-btn">Back</button>
+          <button id="tour-play-btn" class="big-btn">Play match</button>
+        </div>
       </div>
     </section>
 
@@ -56,6 +83,7 @@
       <div class="panel">
         <h2 id="over-title">You win!</h2>
         <p id="over-score" class="tagline"></p>
+        <p id="over-reward" class="reward"></p>
         <button id="again-btn" class="big-btn">Play again</button>
         <button id="menu-btn" class="small-btn">Menu</button>
       </div>

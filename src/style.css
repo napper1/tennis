@@ -255,3 +255,35 @@ h2 { margin: 0; font-size: 30px; font-weight: 900; text-shadow: 0 3px 0 var(--in
   margin-bottom: 10px;
 }
 @keyframes rotate-hint { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+
+/* Tour: opponent ladder, gear and level */
+.btn-row { display: flex; gap: 8px; align-items: center; justify-content: center; }
+.tour-btn { background: var(--orange); color: var(--ink); box-shadow: 0 3px 0 #b5561a; }
+.tour-panel { width: 100%; max-width: 640px; gap: 10px; }
+.tour-head { display: flex; align-items: center; gap: 10px; width: 100%; }
+.level-badge { padding: 3px 10px; border-radius: 999px; background: var(--lime); color: var(--ink); font-weight: 900; font-size: 14px; white-space: nowrap; }
+.xp-bar { flex: 1; height: 10px; border-radius: 999px; background: rgba(20, 40, 75, 0.7); overflow: hidden; }
+#xp-fill { height: 100%; background: var(--lime); border-radius: 999px; transition: width 0.4s; }
+.xp-text { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tour-body { display: grid; grid-template-columns: 1fr 1.5fr; gap: 12px; width: 100%; text-align: left; }
+.ladder { display: flex; flex-direction: column; gap: 4px; }
+.gear h3 { margin: 0 0 4px; font-size: 13px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.85; }
+.gear-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 10px; }
+.ladder button, .gear-row button {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  background: rgba(20, 40, 75, 0.6);
+  text-align: left;
+  min-height: 40px;
+  justify-content: center;
+}
+.ladder button { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+.ladder b, .gear-row b { font-size: 14px; font-weight: 900; }
+.ladder span, .gear-row span { font-size: 11px; font-weight: 700; opacity: 0.8; }
+.ladder button.active, .gear-row button.active { background: var(--cream); color: var(--ink); border-color: var(--lime); }
+.ladder button:disabled, .gear-row button:disabled { opacity: 0.45; cursor: default; }
+.reward { margin: 0; font-weight: 900; color: var(--lime); text-shadow: 0 2px 0 var(--ink); }

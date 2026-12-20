@@ -8,12 +8,17 @@ import {
   createPlayer, placePlayer, movePlayer, contactInfo, rateContact, canDive, startDive, isSmash, computeShot, computeServe, tossApexTime,
 } from './player.js';
 import { AIController } from './ai.js';
+import { applyGear } from './progression.js';
 import { clamp } from './utils.js';
 
 export class Game {
   constructor({ seed = 1, difficulty = 'normal', config = CONFIG, autoplay = false, nearParams = null } = {}) {
     this.cfg = config;
     this.humanCfg = { ...config, player: { ...config.player, ...config.player.human } };
+    this.opponent = null;
+    this.sideCfgs = [];
+    this.setGear(0, null);
+    this.setGear(1, null);
     this.rng = createRng(seed);
     this.difficulty = difficulty;
     this.autoplay = autoplay;
@@ -40,13 +45,31 @@ export class Game {
     const nearParams = this.nearParams || this.cfg.competent;
     this.controllers = [
       this.autoplay ? new AIController(0, nearParams, this.rng) : null,
-      new AIController(1, this.cfg.difficulty[this.difficulty], this.rng),
+      new AIController(1, this.opponent?.ai || this.cfg.difficulty[this.difficulty], this.rng),
     ];
   }
 
   setDifficulty(level) {
     this.difficulty = level;
+    this.opponent = null;
     this.buildControllers();
+  }
+
+  // Plays a ladder opponent ({ ai, assist }) instead of a plain difficulty.
+  setOpponent(opponent) {
+    this.opponent = opponent;
+    this.difficulty = opponent.assist;
+    this.buildControllers();
+  }
+
+  // Gear multipliers for one side (see applyGear); null plays with the base stats.
+  setGear(side, gear) {
+    this.sideCfgs[side] = { ai: applyGear(this.cfg, gear), human: applyGear(this.humanCfg, gear) };
+  }
+
+  // The config a side plays under: its gear, plus the human's forgiveness when it is on touch input.
+  cfgFor(side) {
+    return this.controllers[side] ? this.sideCfgs[side].ai : this.sideCfgs[side].human;
   }
 
   setAutoplay(enabled) {
@@ -176,8 +199,8 @@ export class Game {
     const speedScale = this.controllers[side]?.speedScale ?? 1;
     p.charging = !!command.charging && this.phase !== 'pointOver';
     if (p.charging) p.charge = Math.min(1, p.charge + dt / this.cfg.player.chargeTime);
-    if (serving) this.moveServer(p, command, speedScale, dt);
-    else movePlayer(p, command.moveX, command.moveZ, speedScale, dt, this.cfg);
+    if (serving) this.moveServer(p, side, command, speedScale, dt);
+    else movePlayer(p, command.moveX, command.moveZ, speedScale, dt, this.cfgFor(side));
     p.cooldown -= dt;
     p.swingTime += dt;
     p.diveTime += dt;
@@ -195,13 +218,13 @@ export class Game {
 
   // Before the toss the server can only slide along the baseline, inside their half's serving zone.
   // Once the ball is tossed they stay put so the ball comes down where they are.
-  moveServer(p, command, speedScale, dt) {
+  moveServer(p, side, command, speedScale, dt) {
     if (this.phase !== 'serve') {
       p.vx = 0;
       p.vz = 0;
       return;
     }
-    movePlayer(p, command.moveX, 0, speedScale, dt, this.cfg);
+    movePlayer(p, command.moveX, 0, speedScale, dt, this.cfgFor(side));
     const { zoneInner, zoneOuter } = this.cfg.serve;
     const sign = this.serveLayout.serverXSign;
     const x = clamp(p.x * sign, zoneInner, zoneOuter) * sign;
@@ -239,13 +262,13 @@ export class Game {
     }
     const window = V.perfectWindow * (1 - 0.5 * swing.power);
     const rating = Math.abs(offset) <= window ? 'perfect' : offset < 0 ? 'early' : 'late';
-    const shot = computeServe(p, this.ball, swing, rating, this.serveLayout.boxSign, this.cfg, this.rng, swing.aim);
+    const shot = computeServe(p, this.ball, swing, rating, this.serveLayout.boxSign, this.cfgFor(side), this.rng, swing.aim);
     this.launch(shot, side, true, swing.type);
     this.emitHit(p, side, swing, rating);
   }
 
   hitRally(p, side, swing, buffered = false) {
-    const cfg = this.controllers[side] ? this.cfg : this.humanCfg;
+    const cfg = this.cfgFor(side);
     const contact = contactInfo(p, this.ball);
     const ballIsMine = this.rally.lastHitter !== side && Math.sign(this.ball.z) === sideDir(side);
     const legal = ballIsMine && !(this.rally.isServe && this.rally.bounces === 0);
@@ -291,6 +314,7 @@ export class Game {
   emitHit(p, side, swing, rating) {
     p.hitCount++;
     this.stats.ratings[rating] = (this.stats.ratings[rating] || 0) + 1;
+    if (rating === 'perfect') this.stats.perfects[side]++;
     const smash = swing.type === 'smash';
     if (side === 0 && !this.autoplay && (smash || rating === 'perfect')) {
       this.slowmo = smash ? this.cfg.smash.slowmoDuration : this.cfg.timing.slowmoDuration;
@@ -456,7 +480,7 @@ export class Game {
 
 export function createStats() {
   return {
-    points: 0, pointsWon: [0, 0], rallyShots: 0, aces: 0, faults: 0, doubleFaults: 0, netFaults: 0, outs: 0,
+    points: 0, pointsWon: [0, 0], perfects: [0, 0], rallyShots: 0, aces: 0, faults: 0, doubleFaults: 0, netFaults: 0, outs: 0,
     sitters: 0, smashes: 0, smashWinners: 0, ratings: {}, log: [],
   };
 }
@@ -468,6 +492,7 @@ export function mergeStats(a, b) {
     if (typeof merged[key] === 'number') merged[key] = a[key] + b[key];
   }
   merged.pointsWon = [a.pointsWon[0] + b.pointsWon[0], a.pointsWon[1] + b.pointsWon[1]];
+  merged.perfects = [a.perfects[0] + b.perfects[0], a.perfects[1] + b.perfects[1]];
   for (const ratings of [a.ratings, b.ratings]) {
     for (const [rating, count] of Object.entries(ratings)) merged.ratings[rating] = (merged.ratings[rating] || 0) + count;
   }
