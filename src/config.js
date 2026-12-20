@@ -136,6 +136,32 @@ export const CONFIG = {
     normal: { landing: true, contact: false, reach: true },
     hard: { landing: false, contact: false, reach: false },
   },
+  // Tour opponents, weakest first. `ai` has the same shape as a difficulty; `assist` picks the on-court aids.
+  ladder: [
+    { name: 'Pip', blurb: 'Club rookie', assist: 'easy', ai: { reaction: 0.34, speed: 0.78, aimError: 0.7, pressureError: 1.9, sitterChance: 0.6, timingSd: 0.075, variety: 0.2, openCourt: 0.15, serveError: 0.9 } },
+    { name: 'Dash', blurb: 'Chases everything', assist: 'normal', ai: { reaction: 0.26, speed: 0.98, aimError: 0.6, pressureError: 1.9, sitterChance: 0.4, timingSd: 0.06, variety: 0.3, openCourt: 0.2, serveError: 0.85 } },
+    { name: 'Ace', blurb: 'Big server', assist: 'normal', ai: { reaction: 0.22, speed: 0.9, aimError: 0.45, pressureError: 2.0, sitterChance: 0.45, timingSd: 0.04, variety: 0.5, openCourt: 0.45, serveError: 0.4 } },
+    { name: 'Volt', blurb: 'Hits the corners', assist: 'normal', ai: { reaction: 0.13, speed: 1.0, aimError: 0.35, pressureError: 1.8, sitterChance: 0.35, timingSd: 0.03, variety: 0.75, openCourt: 0.7, serveError: 0.45 } },
+    { name: 'Bolt', blurb: 'Tour champion', assist: 'hard', ai: { reaction: 0.11, speed: 1.06, aimError: 0.3, pressureError: 1.6, sitterChance: 0.28, timingSd: 0.025, variety: 0.8, openCourt: 0.8, serveError: 0.4 } },
+  ],
+  // Gear tiers, unlocked at `level`. Every other value is a multiplier on the stat it names (see applyGear).
+  gear: {
+    racquet: [
+      { name: 'Club Classic', level: 1, perk: 'Standard' },
+      { name: 'Pop 300', level: 2, perk: '+5% power', power: 1.05, aimError: 0.95 },
+      { name: 'Thunder Pro', level: 4, perk: '+10% power, tighter aim', power: 1.1, aimError: 0.88 },
+    ],
+    shoes: [
+      { name: 'Court Basics', level: 1, perk: 'Standard' },
+      { name: 'Quicksteps', level: 3, perk: '+5% speed', speed: 1.05, accel: 1.1 },
+      { name: 'Jetstreams', level: 5, perk: '+10% speed, quick recovery', speed: 1.1, accel: 1.2, diveRecovery: 0.85 },
+    ],
+  },
+  // levelXp[i] is the total XP needed for level i + 1. rungBonus is per ladder rung, on a win only.
+  progression: {
+    levelXp: [0, 120, 300, 550, 900],
+    xp: { win: 50, loss: 15, rungBonus: 15, point: 3, perfect: 2, ace: 8 },
+  },
   // Scripted "competent" human stand-in used by tests and the simulation.
   competent: { reaction: 0.2, speed: 1.0, aimError: 1.2, pressureError: 0, sitterChance: 0, timingSd: 0.05, variety: 0.4, openCourt: 0.4, serveError: 0.75 },
 };

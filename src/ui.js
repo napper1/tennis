@@ -1,7 +1,9 @@
 // DOM overlay: HUD, screens, orientation handling and settings persistence.
 import { pointLabels } from './scoring.js';
+import { GEAR_SLOTS, applyResult, levelProgress, loadoutFor, restoreProgress } from './progression.js';
 
-const STORAGE = { difficulty: 'rallypop.difficulty', muted: 'rallypop.muted' };
+const STORAGE = { difficulty: 'rallypop.difficulty', muted: 'rallypop.muted', progress: 'rallypop.progress' };
+const QUICK_OPPONENT_NAME = 'Bolt';
 const RATING_TEXT = { perfect: 'Nice!', smash: 'Smash!', early: 'Early', late: 'Late', dive: 'Dive!', miss: 'Miss' };
 const RATING_DURATION = 0.7;
 const REASON_TEXT = { out: 'Out', net: 'Net', ace: 'Ace!', 'double-fault': 'Double fault', winner: '', forced: '' };
@@ -34,11 +36,17 @@ export class UI {
     this.difficulty = readSetting(STORAGE.difficulty, 'normal');
     if (!['easy', 'normal', 'hard'].includes(this.difficulty)) this.difficulty = 'normal';
     this.muted = readSetting(STORAGE.muted, 'false') === 'true';
+    // 'quick' is a one-off match at a chosen difficulty; 'tour' plays the ladder with gear and earns XP.
+    this.mode = 'quick';
+    this.opponentName = QUICK_OPPONENT_NAME;
+    this.progress = restoreProgress(readSetting(STORAGE.progress, ''), game.cfg);
+    this.rung = this.nextRung();
     this.sfx.setMuted(this.muted);
     this.game.setDifficulty(this.difficulty);
     this.bind();
     this.refreshDifficulty();
     this.refreshMute();
+    this.refreshTour();
     this.checkOrientation();
   }
 
@@ -56,13 +64,28 @@ export class UI {
       this.game.setDifficulty(this.difficulty);
       this.refreshDifficulty();
     }));
-    click('start-btn', () => this.start());
+    const { ladder, gear } = this.game.cfg;
+    ladder.forEach((opponent, rung) => onTap(addOption($('ladder'), opponent.name), () => {
+      this.rung = rung;
+      this.refreshTour();
+    }));
+    for (const slot of GEAR_SLOTS) {
+      gear[slot].forEach((item, tier) => onTap(addOption($(`gear-${slot}`), item.name), () => {
+        this.progress = { ...this.progress, [slot]: tier };
+        this.saveProgress();
+        this.refreshTour();
+      }));
+    }
+    click('start-btn', () => this.start('quick'));
+    click('tour-btn', () => this.showTour());
+    click('tour-play-btn', () => this.start('tour'));
+    click('tour-back-btn', () => this.showTitle());
     click('again-btn', () => this.start());
-    click('menu-btn', () => this.showTitle());
+    click('menu-btn', () => this.showMenu());
     click('pause-btn', () => this.pause());
     click('resume-btn', () => this.resume());
     click('restart-btn', () => this.start());
-    click('quit-btn', () => this.showTitle());
+    click('quit-btn', () => this.showMenu());
     click('mute-btn', () => this.toggleMute());
     click('title-mute-btn', () => this.toggleMute());
     // Unlock audio on the first touch anywhere.
@@ -77,21 +100,74 @@ export class UI {
     });
   }
 
-  start() {
-    this.game.setDifficulty(this.difficulty);
+  start(mode = this.mode) {
+    this.mode = mode;
+    const { cfg } = this.game;
+    const opponent = mode === 'tour' ? cfg.ladder[this.rung] : null;
+    if (opponent) this.game.setOpponent(opponent);
+    else this.game.setDifficulty(this.difficulty);
+    this.game.setGear(0, opponent ? loadoutFor(this.progress, cfg) : null);
+    this.opponentName = opponent?.name ?? QUICK_OPPONENT_NAME;
+    $('name-far').textContent = this.opponentName;
     this.game.startMatch();
     this.input.reset();
     this.input.enabled = true;
     this.show('hud');
-    this.hide('title-screen', 'pause-screen', 'over-screen');
+    this.hide('title-screen', 'tour-screen', 'pause-screen', 'over-screen');
     this.checkOrientation();
   }
 
   showTitle() {
+    this.leaveMatch();
+    this.show('title-screen');
+  }
+
+  showTour() {
+    this.leaveMatch();
+    this.refreshTour();
+    this.show('tour-screen');
+  }
+
+  // Back to wherever the match was started from.
+  showMenu() {
+    if (this.mode === 'tour') this.showTour();
+    else this.showTitle();
+  }
+
+  leaveMatch() {
     this.game.quit();
     this.input.reset();
-    this.hide('hud', 'pause-screen', 'over-screen');
-    this.show('title-screen');
+    this.hide('hud', 'title-screen', 'tour-screen', 'pause-screen', 'over-screen');
+  }
+
+  // The first opponent not yet beaten, or the champion once the ladder is cleared.
+  nextRung() {
+    return Math.min(this.progress.rung, this.game.cfg.ladder.length - 1);
+  }
+
+  saveProgress() {
+    writeSetting(STORAGE.progress, JSON.stringify(this.progress));
+  }
+
+  refreshTour() {
+    const { cfg } = this.game;
+    const { level, into, span } = levelProgress(this.progress.xp, cfg);
+    $('tour-btn').textContent = `Tour · Lv ${level}`;
+    $('tour-level').textContent = `Level ${level}`;
+    $('tour-xp').textContent = span ? `${into} / ${span} XP` : 'Max level';
+    $('xp-fill').style.width = `${span ? (into / span) * 100 : 100}%`;
+    [...$('ladder').children].forEach((button, rung) => {
+      const locked = rung > this.progress.rung;
+      const note = locked ? 'Locked' : rung < this.progress.rung ? 'Beaten' : cfg.ladder[rung].blurb;
+      setOption(button, { note, locked, active: rung === this.rung });
+    });
+    for (const slot of GEAR_SLOTS) {
+      [...$(`gear-${slot}`).children].forEach((button, tier) => {
+        const item = cfg.gear[slot][tier];
+        const locked = item.level > level;
+        setOption(button, { note: locked ? `Level ${item.level}` : item.perk, locked, active: tier === this.progress[slot] });
+      });
+    }
   }
 
   pause() {
@@ -169,7 +245,7 @@ export class UI {
         case 'point':
           this.sfx.play(e.winner === 0 ? 'point' : 'lose');
           if (e.smash) this.sfx.play('cheer');
-          this.call(e.gameWon ? `Game ${e.winner === 0 ? 'Zip' : 'Bolt'}` : e.smash ? 'Put away!' : REASON_TEXT[e.reason] || '');
+          this.call(e.gameWon ? `Game ${e.winner === 0 ? 'Zip' : this.opponentName}` : e.smash ? 'Put away!' : REASON_TEXT[e.reason] || '');
           break;
         case 'match':
           this.sfx.play(e.winner === 0 ? 'win' : 'lose');
@@ -183,9 +259,28 @@ export class UI {
 
   showMatchOver(winner) {
     const { games } = this.game.score;
-    $('over-title').textContent = winner === 0 ? 'You win!' : 'Bolt wins';
+    $('over-title').textContent = winner === 0 ? 'You win!' : `${this.opponentName} wins`;
     $('over-score').textContent = `Games ${games[0]} – ${games[1]}`;
+    const advanced = this.mode === 'tour' && this.bankResult(winner === 0);
+    $('over-reward').classList.toggle('hidden', this.mode !== 'tour');
+    $('again-btn').textContent = advanced ? 'Next opponent' : 'Play again';
     this.show('over-screen');
+  }
+
+  // Adds the match's XP to the saved progress. Returns true when the win opened a new opponent.
+  bankResult(won) {
+    const { cfg, stats } = this.game;
+    const result = applyResult(this.progress, { stats, won, rung: this.rung }, cfg);
+    const advanced = result.progress.rung > this.progress.rung && result.progress.rung < cfg.ladder.length;
+    this.progress = result.progress;
+    this.saveProgress();
+    if (advanced) this.rung = this.nextRung();
+    const lines = [`+${result.gained} XP`];
+    if (result.leveledUp) lines.push(`Level ${result.level}!`);
+    lines.push(...result.unlocked.map((item) => `Unlocked ${item.name}`));
+    if (advanced) lines.push(`${cfg.ladder[this.rung].name} is waiting`);
+    $('over-reward').textContent = lines.join(' · ');
+    return advanced;
   }
 
   call(text) {
@@ -274,6 +369,22 @@ export class UI {
   hide(...ids) {
     ids.forEach((id) => $(id).classList.add('hidden'));
   }
+}
+
+// A radio-style button with a name and a note line under it.
+function addOption(parent, name) {
+  const button = document.createElement('button');
+  button.setAttribute('role', 'radio');
+  button.append(Object.assign(document.createElement('b'), { textContent: name }), document.createElement('span'));
+  parent.append(button);
+  return button;
+}
+
+function setOption(button, { note, locked, active }) {
+  button.lastChild.textContent = note;
+  button.disabled = locked;
+  button.classList.toggle('active', active);
+  button.setAttribute('aria-checked', String(active));
 }
 
 function readSetting(key, fallback) {
