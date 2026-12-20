@@ -343,3 +343,43 @@ describe('attack loop', () => {
     expect(game.stats.smashWinners).toBe(1);
   });
 });
+
+describe('forgiving swings', () => {
+  it('connects an early swing once the ball arrives', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    const human = game.players[0];
+    Object.assign(game.ball, { x: human.x + 0.7, y: 1.2, z: human.z - 3.5 });
+    game.launch({ vx: 0, vy: 0, vz: 15, spin: 0, curve: 0 }, 1, false);
+
+    game.setInput({ swing: 'flat' });
+    game.step();
+    expect(game.rally.lastHitter).toBe(1);
+    stepUntil(game, () => game.rally.lastHitter === 0, 40);
+    expect(game.stats.ratings.early).toBe(1);
+  });
+
+  it('misses when the swing is too early to stay live', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    const human = game.players[0];
+    Object.assign(game.ball, { x: human.x + 0.7, y: 1.2, z: human.z - 9 });
+    game.launch({ vx: 0, vy: 2, vz: 15, spin: 0, curve: 0 }, 1, false);
+
+    game.setInput({ swing: 'flat' });
+    stepUntil(game, () => false, 60);
+    expect(human.hitCount).toBe(0);
+  });
+
+  it('lunges at a ball that has just gone by', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    const human = game.players[0];
+    Object.assign(game.ball, { x: human.x + 1, y: 0.8, z: human.z + 2.3 });
+    game.launch({ vx: 0, vy: 0, vz: 8, spin: 0, curve: 0 }, 1, false);
+
+    game.setInput({ swing: 'flat' });
+    game.step();
+    expect(game.stats.ratings.dive).toBe(1);
+  });
+});

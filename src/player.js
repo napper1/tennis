@@ -16,6 +16,8 @@ export function createPlayer(side) {
     swingTime: 99,
     swingType: 'flat',
     swingCount: 0,
+    bufferedSwing: null,
+    bufferTime: 0,
     diveTime: 99,
     diveX: 0,
     diveZ: 0,
@@ -58,10 +60,10 @@ export function isDiving(player, cfg) {
   return player.diveTime < cfg.player.diveRecovery;
 }
 
-// True when a swing can only reach the ball with a dive: it is passing beyond normal reach, low enough and close enough.
+// True when a swing can only reach the ball with a dive: it has gone by or is passing beyond normal reach, low enough and close enough.
 export function canDive(contact, cfg) {
   const P = cfg.player;
-  const outOfReach = contact.dist > P.reach && contact.passDist > P.reach;
+  const outOfReach = contact.dist > P.reach && ((P.lateDive && contact.tca <= 0) || contact.passDist > P.reach);
   return outOfReach && contact.dist <= P.diveReach && contact.height >= P.minHitHeight && contact.height <= P.diveMaxHeight;
 }
 

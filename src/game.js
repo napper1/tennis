@@ -13,6 +13,7 @@ import { clamp } from './utils.js';
 export class Game {
   constructor({ seed = 1, difficulty = 'normal', config = CONFIG, autoplay = false, nearParams = null } = {}) {
     this.cfg = config;
+    this.humanCfg = { ...config, player: { ...config.player, ...config.player.human } };
     this.rng = createRng(seed);
     this.difficulty = difficulty;
     this.autoplay = autoplay;
@@ -101,6 +102,7 @@ export class Game {
       p.charging = false;
       p.cooldown = 0;
       p.diveTime = 99;
+      p.bufferedSwing = null;
     }
     this.controllers.forEach((c) => c?.reset());
     this.rally = { lastHitter: -1, bounces: 0, isServe: false, shots: 0, hitId: 0, hitTime: 0, shotType: null };
@@ -181,6 +183,14 @@ export class Game {
     p.diveTime += dt;
     p.poseTime += dt;
     if (command.swing && p.cooldown <= 0) this.handleSwing(p, side, command.swing);
+    else if (p.bufferedSwing) this.retrySwing(p, side, dt);
+  }
+
+  // An early swing waits for the ball to arrive, then connects as an Early hit.
+  retrySwing(p, side, dt) {
+    p.bufferTime -= dt;
+    if (this.phase !== 'rally') p.bufferedSwing = null;
+    else this.hitRally(p, side, p.bufferedSwing, true);
   }
 
   // Before the toss the server can only slide along the baseline, inside their half's serving zone.
@@ -215,6 +225,7 @@ export class Game {
     p.swingCount++;
     p.cooldown = this.cfg.player.swingRecovery;
     p.charge = 0;
+    p.bufferedSwing = null;
     if (serving) return this.hitServe(p, side, resolved);
     if (this.phase === 'rally') return this.hitRally(p, side, resolved);
   }
@@ -233,23 +244,32 @@ export class Game {
     this.emitHit(p, side, swing, rating);
   }
 
-  hitRally(p, side, swing) {
+  hitRally(p, side, swing, buffered = false) {
+    const cfg = this.controllers[side] ? this.cfg : this.humanCfg;
     const contact = contactInfo(p, this.ball);
     const ballIsMine = this.rally.lastHitter !== side && Math.sign(this.ball.z) === sideDir(side);
     const legal = ballIsMine && !(this.rally.isServe && this.rally.bounces === 0);
-    let rating = legal ? rateContact(contact, swing.power, this.cfg, swing.lead) : 'miss';
-    if (legal && rating === 'miss' && canDive(contact, this.cfg)) {
+    const expiring = p.bufferTime <= 0;
+    let rating = legal ? rateContact(contact, swing.power, cfg, swing.lead) : 'miss';
+    // A buffered swing holds off until the ball is alongside, and is never better than Early.
+    if (buffered && rating !== 'miss') rating = contact.tca > 0 && !expiring ? 'miss' : 'early';
+    if (legal && rating === 'miss' && canDive(contact, cfg)) {
       rating = 'dive';
-      startDive(p, contact, this.cfg);
+      startDive(p, contact, cfg);
     }
     if (rating === 'miss') {
-      if (ballIsMine && contact.dist < 5) this.emitRating(side, 'miss');
+      const wait = legal && cfg.player.swingBuffer > 0 && contact.tca > 0 && !(buffered && expiring);
+      if (wait && !buffered) p.bufferTime = cfg.player.swingBuffer;
+      p.bufferedSwing = wait ? swing : null;
+      if (!wait && ballIsMine && contact.dist < 5) this.emitRating(side, 'miss');
       return;
     }
-    const type = rating !== 'dive' && isSmash(p, contact, this.cfg) ? 'smash' : swing.type;
+    p.bufferedSwing = null;
+    p.swingTime = 0;
+    const type = rating !== 'dive' && isSmash(p, contact, cfg) ? 'smash' : swing.type;
     const stroke = { ...swing, type };
     p.swingType = type;
-    const shot = computeShot(p, this.ball, stroke, contact, rating, this.cfg, this.rng, swing.aim);
+    const shot = computeShot(p, this.ball, stroke, contact, rating, cfg, this.rng, swing.aim);
     this.launch(shot, side, false, type);
     this.emitHit(p, side, stroke, rating);
   }

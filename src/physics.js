@@ -100,9 +100,9 @@ export function predictLanding(ball, cfg, maxTime = 4) {
 }
 
 // Where the ball will first bounce, and where it will next be at a comfortable hitting height:
-// coming down through `contactHeight` after the bounce, or at its apex if it never gets that high.
+// coming down through `contactHeight` after the bounce (or coming up to it, with `rising`), or at its apex if it never gets that high.
 // Either is null if the ball hits the net or is never reached in time.
-export function predictBallPath(ball, cfg, contactHeight, maxTime = 4) {
+export function predictBallPath(ball, cfg, contactHeight, { rising = false, maxTime = 4 } = {}) {
   let landing = null;
   let contact = null;
   simulate(ball, cfg, maxTime, (b, t, event) => {
@@ -112,7 +112,8 @@ export function predictBallPath(ball, cfg, contactHeight, maxTime = 4) {
       landing = { x: event.x, z: event.z };
       return false;
     }
-    if (!landing || b.vy > 0 || b.y > contactHeight) return false;
+    const waiting = rising ? b.vy > 0 && b.y < contactHeight : b.vy > 0 || b.y > contactHeight;
+    if (!landing || waiting) return false;
     contact = { x: b.x, y: b.y, z: b.z };
     return true;
   });

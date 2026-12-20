@@ -59,6 +59,14 @@ describe('physics', () => {
     expect(top.keep).toBeGreaterThan(flat.keep);
   });
 
+  it('topspin still comes up at a returnable height after one bounce', () => {
+    const ball = launch({ z: -12.5 });
+    Object.assign(ball, solveShot(ball, { x: 0, z: CONFIG.shots.topspin.depth }, CONFIG.shots.topspin.speed, 1, 0, CONFIG), { spin: 1 });
+    const { apex } = bounceThenApex(ball);
+    expect(apex).toBeGreaterThan(1.2);
+    expect(apex).toBeLessThan(CONFIG.smash.minHeight);
+  });
+
   it('slice floats in flight, stays low after the bounce and curves sideways', () => {
     const base = launch({ vy: 7, vz: -18 });
     const flat = bounceThenApex({ ...base, spin: 0 });
@@ -120,6 +128,15 @@ describe('predictBallPath', () => {
     expect(contact.z).toBeGreaterThan(landing.z);
     expect(contact.y).toBeLessThanOrEqual(height);
     expect(contact.y).toBeGreaterThan(height - 0.2);
+  });
+
+  it('finds the hitting spot on the way up when asked', () => {
+    const ball = launch({ z: -11, vy: 7, vz: 16, spin: 1 });
+    const falling = predictBallPath(ball, CONFIG, height).contact;
+    const rising = predictBallPath(ball, CONFIG, height, { rising: true }).contact;
+    expect(rising.y).toBeGreaterThanOrEqual(height);
+    expect(rising.y).toBeLessThan(height + 0.2);
+    expect(rising.z).toBeLessThan(falling.z);
   });
 
   it('uses the apex when the bounce never reaches hitting height', () => {
