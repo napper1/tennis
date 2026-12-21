@@ -13,6 +13,10 @@ npm run preview    # serve the build locally
 
 To try it on a phone, open the "Network" URL that `npm run dev` prints, with the phone on the same Wi-Fi, and hold the phone in landscape.
 
+## Install and play offline
+
+The build is a PWA: a service worker caches every file, so once installed it runs with no connection. `.github/workflows/deploy.yml` publishes `dist/` to GitHub Pages on every push to `main` (set the repo's Pages source to "GitHub Actions" once). Open the Pages URL on the device, then use Share → Add to Home Screen (iOS Safari) or Install app (Android Chrome). The service worker is only in the build, not in `npm run dev`.
+
 ## Controls
 
 | Action | Touch | Desktop |
