@@ -10,7 +10,7 @@ const HISTORY = 60;
 const WEAK_SPEED = 13;
 const STRONG_SPEED = 28;
 const FADE_AFTER_BOUNCE = 0.5;
-const COLORS = { flat: '#fbf6ea', topspin: '#ff9f43', slice: '#5ec8ff', power: '#ff4fa3' };
+const COLORS = { flat: '#fbf6ea', topspin: '#ff9f43', slice: '#5ec8ff', drop: '#5ec8ff', power: '#ff4fa3' };
 
 export class PowerTrail {
   constructor(scene, ballRadius) {

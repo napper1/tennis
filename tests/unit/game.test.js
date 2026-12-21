@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { Game } from '../../src/game.js';
 import { CONFIG } from '../../src/config.js';
-import { createBall, solveShot, simulate } from '../../src/physics.js';
+import { createBall, solveShot, simulate, predictLanding } from '../../src/physics.js';
 import { AIController, idleCommand, shotPressure } from '../../src/ai.js';
 import { createRng } from '../../src/rng.js';
-import { createPlayer, contactInfo, computeShot, rateContact, tossApexTime } from '../../src/player.js';
+import { createPlayer, contactInfo, computeShot, rateContact, aimTarget, tossApexTime } from '../../src/player.js';
 
 function stepUntil(game, predicate, maxSteps = 120 * 20) {
   for (let i = 0; i < maxSteps; i++) {
@@ -344,6 +344,111 @@ describe('attack loop', () => {
   });
 });
 
+describe('stick aim', () => {
+  it('sends the shot to the side the stick is held as the ball is struck', () => {
+    const targets = [-1, 1].map((moveX) => {
+      const game = new Game({ seed: 1 });
+      game.startMatch();
+      const human = game.players[0];
+      Object.assign(game.ball, { x: human.x + 0.7, y: 1.2, z: human.z });
+      game.launch({ vx: 0, vy: 0, vz: 15, spin: 0, curve: 0 }, 1, false);
+      game.setInput({ moveX, swing: 'flat' });
+      stepUntil(game, () => game.rally.lastHitter === 0, 10);
+      return predictLanding(game.ball, CONFIG).x;
+    });
+    expect(targets[0]).toBeLessThan(-2.5);
+    expect(targets[1]).toBeGreaterThan(2.5);
+  });
+
+  it('goes down the middle with the stick at rest, whichever side the ball is on', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    const human = game.players[0];
+    Object.assign(human, { x: 0 });
+    Object.assign(game.ball, { x: 1.2, y: 1.2, z: human.z });
+    game.launch({ vx: 0, vy: 0, vz: 15, spin: 0, curve: 0 }, 1, false);
+    game.setInput({ swing: 'flat' });
+    stepUntil(game, () => game.rally.lastHitter === 0, 10);
+    expect(Math.abs(predictLanding(game.ball, CONFIG).x)).toBeLessThan(1);
+  });
+
+  it('stops the stick moving a player who is set for the ball, so it only aims', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    const human = game.players[0];
+    const startX = human.x;
+    Object.assign(game.ball, { x: human.x + 0.7, y: 1.2, z: human.z - 3 });
+    game.launch({ vx: 0, vy: 0, vz: 15, spin: 0, curve: 0 }, 1, false);
+
+    game.setInput({ moveX: -1 });
+    stepUntil(game, () => game.ball.z >= human.z);
+    expect(Math.abs(human.x - startX)).toBeLessThan(0.1);
+  });
+
+  it('aims instead of moving sideways while power is held, but still moves forward and back', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    game.launch({ vx: 0, vy: 0, vz: -15, spin: 0, curve: 0 }, 0, false);
+    const human = game.players[0];
+    const startX = human.x;
+    const startZ = human.z;
+
+    game.setInput({ moveX: 1, moveY: -1, charging: true });
+    stepUntil(game, () => false, 30);
+    expect(human.x).toBe(startX);
+    expect(human.z).toBeLessThan(startZ - 0.1);
+    expect(human.aimX).toBe(1);
+  });
+
+  it('aims wider and shorter from the net than from the baseline', () => {
+    const baseline = aimTarget({ side: 0, z: 12 }, 1, CONFIG.shots.flat, CONFIG);
+    const net = aimTarget({ side: 0, z: 2 }, 1, CONFIG.shots.flat, CONFIG);
+    expect(net.x).toBeGreaterThan(baseline.x);
+    expect(net.depth).toBeLessThan(baseline.depth - 2);
+  });
+});
+
+describe('drop shot', () => {
+  it('lands far shorter than a slice and bounces twice before the baseline', () => {
+    const landings = ['slice', 'drop'].map((type) => {
+      const game = new Game({ seed: 1 });
+      game.startMatch();
+      const human = game.players[0];
+      Object.assign(game.ball, { x: human.x + 0.7, y: 1.2, z: human.z });
+      game.launch({ vx: 0, vy: 0, vz: 15, spin: 0, curve: 0 }, 1, false);
+      game.setInput({ swing: type });
+      stepUntil(game, () => game.rally.lastHitter === 0, 10);
+      return predictLanding(game.ball, CONFIG).z;
+    });
+    expect(landings[0]).toBeLessThan(-7);
+    expect(landings[1]).toBeGreaterThan(-4);
+    expect(landings[1]).toBeLessThan(0);
+  });
+
+  it('turns a slice into a drop shot when the stick is pulled back as the ball is struck', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    const human = game.players[0];
+    Object.assign(game.ball, { x: human.x + 0.7, y: 1.2, z: human.z - 3 });
+    game.launch({ vx: 0, vy: 0, vz: 15, spin: 0, curve: 0 }, 1, false);
+
+    game.setInput({ moveY: 1, swing: 'slice' });
+    stepUntil(game, () => game.rally.lastHitter === 0, 60);
+    expect(game.rally.shotType).toBe('drop');
+  });
+
+  it('gains no pace from a charged swing', () => {
+    const player = { ...createPlayer(0), x: 0, z: 8 };
+    const ball = { ...createBall(), x: 0.7, y: 1, z: 8 };
+    const contact = contactInfo(player, ball);
+    const speeds = [0, 1].map((power) => {
+      const shot = computeShot(player, ball, { type: 'drop', power }, contact, 'late', CONFIG, createRng(1));
+      return Math.hypot(shot.vx, shot.vz);
+    });
+    expect(speeds[1]).toBeCloseTo(speeds[0], 5);
+  });
+});
+
 describe('forgiving swings', () => {
   it('connects an early swing once the ball arrives', () => {
     const game = new Game({ seed: 1 });
@@ -369,6 +474,84 @@ describe('forgiving swings', () => {
     game.setInput({ swing: 'flat' });
     stepUntil(game, () => false, 60);
     expect(human.hitCount).toBe(0);
+  });
+
+  it('holds a well-timed tap until the ball is alongside and still rates it perfect', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    const human = game.players[0];
+    Object.assign(game.ball, { x: human.x + 0.7, y: 1.2, z: human.z - 0.9 });
+    game.launch({ vx: 0, vy: 0, vz: 15, spin: 0, curve: 0 }, 1, false);
+
+    game.setInput({ swing: 'flat' });
+    game.step();
+    expect(game.rally.lastHitter).toBe(1);
+    stepUntil(game, () => game.rally.lastHitter === 0, 40);
+    expect(game.stats.ratings.perfect).toBe(1);
+    expect(Math.abs(game.ball.z - human.z)).toBeLessThan(0.2);
+  });
+
+  it('fires a swing tapped during recovery once the recovery ends', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    const human = game.players[0];
+    human.cooldown = 0.1;
+    Object.assign(game.ball, { x: human.x + 0.7, y: 1.2, z: human.z - 1.5 });
+    game.launch({ vx: 0, vy: 0, vz: 15, spin: 0, curve: 0 }, 1, false);
+
+    game.setInput({ swing: 'flat' });
+    stepUntil(game, () => game.rally.lastHitter === 0, 40);
+    expect(human.hitCount).toBe(1);
+  });
+
+  it('drops a swing tapped too long before the recovery ends', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    const human = game.players[0];
+    human.cooldown = 0.5;
+    Object.assign(game.ball, { x: human.x + 0.7, y: 1.2, z: human.z - 9 });
+    game.launch({ vx: 0, vy: 2, vz: 15, spin: 0, curve: 0 }, 1, false);
+
+    game.setInput({ swing: 'flat' });
+    stepUntil(game, () => false, 90);
+    expect(human.swingCount).toBe(0);
+  });
+
+  it('drifts an idle player to the ideal hitting distance from a ball passing nearby', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    const human = game.players[0];
+    Object.assign(game.ball, { x: human.x + 1.8, y: 1.2, z: human.z - 8 });
+    game.launch({ vx: 0, vy: 2, vz: 15, spin: 0, curve: 0 }, 1, false);
+
+    stepUntil(game, () => game.ball.z >= human.z);
+    expect(game.ball.x - human.x).toBeCloseTo(CONFIG.player.idealDistance, 1);
+  });
+
+  it('lets a held stick overrule the drift', () => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    const human = game.players[0];
+    const startX = human.x;
+    Object.assign(game.ball, { x: human.x + 1.8, y: 1.2, z: human.z - 8 });
+    game.launch({ vx: 0, vy: 2, vz: 15, spin: 0, curve: 0 }, 1, false);
+
+    game.setInput({ moveX: -1 });
+    stepUntil(game, () => game.ball.z >= human.z);
+    expect(human.x).toBeLessThan(startX - 1);
+  });
+
+  it('leaves the AI to position itself', () => {
+    const game = new Game({ seed: 1, autoplay: true });
+    game.startMatch();
+    game.setController(0, { update: idleCommand, reset: () => {} });
+    const near = game.players[0];
+    const startX = near.x;
+    Object.assign(game.ball, { x: near.x + 1.8, y: 1.2, z: near.z - 8 });
+    game.launch({ vx: 0, vy: 2, vz: 15, spin: 0, curve: 0 }, 1, false);
+
+    stepUntil(game, () => game.ball.z >= near.z);
+    expect(near.x).toBe(startX);
   });
 
   it('lunges at a ball that has just gone by', () => {

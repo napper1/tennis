@@ -212,7 +212,7 @@ function poseSwing(c, t, type) {
     return;
   }
   const side = c.swingSide;
-  const pitch = type === 'topspin' ? -0.6 - ease * 1.2 : type === 'slice' ? -1.9 + ease * 1.0 : -1.35;
+  const pitch = type === 'topspin' ? -0.6 - ease * 1.2 : type === 'slice' || type === 'drop' ? -1.9 + ease * 1.0 : -1.35;
   const yaw = side > 0 ? -2.1 + ease * 3.4 : 2.0 - ease * 3.2;
   c.racketArm.rotation.set(pitch, yaw, 0);
   c.torso.rotation.y = -side * (0.6 - ease * 1.2);

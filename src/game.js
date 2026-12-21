@@ -5,7 +5,7 @@ import { createBall, cloneBall, stepBall } from './physics.js';
 import { isInCourt, isInServiceBox, serveLayout, sideDir } from './court.js';
 import { newScore, awardPoint, isDeuceCourt } from './scoring.js';
 import {
-  createPlayer, placePlayer, movePlayer, contactInfo, rateContact, canDive, startDive, isSmash, computeShot, computeServe, tossApexTime,
+  createPlayer, placePlayer, movePlayer, contactPull, contactInfo, rateContact, rateTiming, canDive, startDive, isSmash, computeShot, computeServe, tossApexTime,
 } from './player.js';
 import { AIController } from './ai.js';
 import { applyGear } from './progression.js';
@@ -14,7 +14,11 @@ import { clamp } from './utils.js';
 export class Game {
   constructor({ seed = 1, difficulty = 'normal', config = CONFIG, autoplay = false, nearParams = null } = {}) {
     this.cfg = config;
-    this.humanCfg = { ...config, player: { ...config.player, ...config.player.human } };
+    this.humanCfg = {
+      ...config,
+      player: { ...config.player, ...config.player.human },
+      timing: { ...config.timing, ...config.timing.human },
+    };
     this.opponent = null;
     this.sideCfgs = [];
     this.setGear(0, null);
@@ -125,6 +129,7 @@ export class Game {
       p.charging = false;
       p.cooldown = 0;
       p.diveTime = 99;
+      p.queuedSwing = null;
       p.bufferedSwing = null;
     }
     this.controllers.forEach((c) => c?.reset());
@@ -197,19 +202,41 @@ export class Game {
   updatePlayer(p, side, command, dt) {
     const serving = this.isServing(side);
     const speedScale = this.controllers[side]?.speedScale ?? 1;
+    const cfg = this.cfgFor(side);
+    p.aimX = command.moveX;
+    p.aimBack = command.moveZ * sideDir(side);
     p.charging = !!command.charging && this.phase !== 'pointOver';
     if (p.charging) p.charge = Math.min(1, p.charge + dt / this.cfg.player.chargeTime);
     if (serving) this.moveServer(p, side, command, speedScale, dt);
-    else movePlayer(p, command.moveX, command.moveZ, speedScale, dt, this.cfgFor(side));
+    else {
+      const pull = this.assistPull(p, side, cfg);
+      // While set for the ball the stick only aims; while charging its left/right only aims.
+      const stickX = pull.set || (p.charging && cfg.player.chargeAims) ? 0 : command.moveX;
+      const stickZ = pull.set ? 0 : command.moveZ;
+      movePlayer(p, stickX + pull.x, stickZ + pull.z, speedScale, dt, cfg);
+    }
     p.cooldown -= dt;
     p.swingTime += dt;
     p.diveTime += dt;
     p.poseTime += dt;
-    if (command.swing && p.cooldown <= 0) this.handleSwing(p, side, command.swing);
+    if (command.swing) {
+      p.queuedSwing = command.swing;
+      p.queueTime = cfg.player.inputBuffer ?? 0;
+    }
+    if (p.queuedSwing && p.cooldown <= 0) this.handleSwing(p, side, p.queuedSwing);
     else if (p.bufferedSwing) this.retrySwing(p, side, dt);
+    p.queueTime -= dt;
+    if (p.queueTime < 0) p.queuedSwing = null;
   }
 
-  // An early swing waits for the ball to arrive, then connects as an Early hit.
+  // Auto-positioning for a side whose config has it: none unless a ball is on its way to that side.
+  assistPull(p, side, cfg) {
+    const incoming = this.phase === 'rally' && this.rally.lastHitter !== side;
+    if (!cfg.player.assist || !incoming) return { x: 0, z: 0, set: false };
+    return contactPull(p, this.ball, this.rally, cfg, !!p.bufferedSwing);
+  }
+
+  // A swing made ahead of the ball waits, racket back, for it to arrive.
   retrySwing(p, side, dt) {
     p.bufferTime -= dt;
     if (this.phase !== 'rally') p.bufferedSwing = null;
@@ -235,6 +262,7 @@ export class Game {
   handleSwing(p, side, swing) {
     const power = swing.charged ? p.charge : swing.power || 0;
     const resolved = { ...swing, power };
+    p.queuedSwing = null;
     if (this.phase === 'serve' && side === this.score.server) {
       this.phase = 'toss';
       this.tossTime = 0;
@@ -262,7 +290,7 @@ export class Game {
     }
     const window = V.perfectWindow * (1 - 0.5 * swing.power);
     const rating = Math.abs(offset) <= window ? 'perfect' : offset < 0 ? 'early' : 'late';
-    const shot = computeServe(p, this.ball, swing, rating, this.serveLayout.boxSign, this.cfgFor(side), this.rng, swing.aim);
+    const shot = computeServe(p, this.ball, { ...swing, dx: swing.dx || p.aimX }, rating, this.serveLayout.boxSign, this.cfgFor(side), this.rng, swing.aim);
     this.launch(shot, side, true, swing.type);
     this.emitHit(p, side, swing, rating);
   }
@@ -270,27 +298,35 @@ export class Game {
   hitRally(p, side, swing, buffered = false) {
     const cfg = this.cfgFor(side);
     const contact = contactInfo(p, this.ball);
-    const ballIsMine = this.rally.lastHitter !== side && Math.sign(this.ball.z) === sideDir(side);
+    const incoming = this.rally.lastHitter !== side;
+    const ballIsMine = incoming && Math.sign(this.ball.z) === sideDir(side);
     const legal = ballIsMine && !(this.rally.isServe && this.rally.bounces === 0);
-    const expiring = p.bufferTime <= 0;
+    if (!buffered) p.bufferTime = cfg.player.swingBuffer ?? 0;
+    // A swing ahead of the ball holds off until the ball is alongside, so it meets it cleanly.
+    // Its timing is judged from the tap, and the swing animation waits with it.
+    if (incoming && contact.tca > 0 && p.bufferTime > 0) {
+      p.bufferedSwing = buffered ? swing : { ...swing, timing: rateTiming(contact.tca, swing.power, cfg, swing.lead) };
+      p.swingTime = 99;
+      return;
+    }
     let rating = legal ? rateContact(contact, swing.power, cfg, swing.lead) : 'miss';
-    // A buffered swing holds off until the ball is alongside, and is never better than Early.
-    if (buffered && rating !== 'miss') rating = contact.tca > 0 && !expiring ? 'miss' : 'early';
+    if (rating !== 'miss' && swing.timing) rating = swing.timing;
     if (legal && rating === 'miss' && canDive(contact, cfg)) {
       rating = 'dive';
       startDive(p, contact, cfg);
     }
     if (rating === 'miss') {
-      const wait = legal && cfg.player.swingBuffer > 0 && contact.tca > 0 && !(buffered && expiring);
-      if (wait && !buffered) p.bufferTime = cfg.player.swingBuffer;
-      p.bufferedSwing = wait ? swing : null;
-      if (!wait && ballIsMine && contact.dist < 5) this.emitRating(side, 'miss');
+      p.bufferedSwing = null;
+      p.swingTime = 0;
+      if (ballIsMine && contact.dist < 5) this.emitRating(side, 'miss');
       return;
     }
     p.bufferedSwing = null;
     p.swingTime = 0;
-    const type = rating !== 'dive' && isSmash(p, contact, cfg) ? 'smash' : swing.type;
-    const stroke = { ...swing, type };
+    const dropped = swing.type === 'slice' && p.aimBack >= cfg.shots.dropStick;
+    const type = rating !== 'dive' && isSmash(p, contact, cfg) ? 'smash' : dropped ? 'drop' : swing.type;
+    // The stick aims the shot as it is struck; a swipe's own direction comes first.
+    const stroke = { ...swing, type, dx: swing.dx || p.aimX };
     p.swingType = type;
     const shot = computeShot(p, this.ball, stroke, contact, rating, cfg, this.rng, swing.aim);
     this.launch(shot, side, false, type);

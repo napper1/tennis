@@ -4,6 +4,8 @@ const JOYSTICK_RADIUS = 55;
 const SWIPE_DISTANCE = 30;
 const HOLD_DELAY = 0.18;
 const AIM_SWIPE = 90;
+const STICK_DEAD_ZONE = 0.1;
+const STICK_CURVE = 1.5;
 
 const MOVE_KEYS = {
   KeyW: [0, -1], ArrowUp: [0, -1],
@@ -11,7 +13,7 @@ const MOVE_KEYS = {
   KeyA: [-1, 0], ArrowLeft: [-1, 0],
   KeyD: [1, 0], ArrowRight: [1, 0],
 };
-const SWING_KEYS = { KeyJ: 'flat', KeyQ: 'topspin', KeyE: 'slice' };
+const SWING_KEYS = { KeyJ: 'flat', KeyQ: 'topspin', KeyE: 'slice', KeyF: 'drop' };
 
 export class InputManager {
   // onChange(partial) receives { moveX, moveY, charging } updates and { swing } events.
@@ -77,8 +79,9 @@ export class InputManager {
 
   onPointerMove(e) {
     if (this.stick?.id === e.pointerId) {
-      this.stickVector = clampLength((e.clientX - this.stick.x0) / JOYSTICK_RADIUS, (e.clientY - this.stick.y0) / JOYSTICK_RADIUS);
-      this.moveKnob(...this.stickVector);
+      const knob = clampLength((e.clientX - this.stick.x0) / JOYSTICK_RADIUS, (e.clientY - this.stick.y0) / JOYSTICK_RADIUS);
+      this.stickVector = easeStick(...knob);
+      this.moveKnob(...knob);
       this.emitMove();
       return;
     }
@@ -130,7 +133,7 @@ export class InputManager {
     }
     if (e.repeat) return;
     if (down && SWING_KEYS[e.code]) {
-      this.onChange({ swing: { type: SWING_KEYS[e.code], dx: this.keyAim() } });
+      this.onChange({ swing: { type: SWING_KEYS[e.code] } });
       return;
     }
     if (e.code === 'Space') {
@@ -140,17 +143,10 @@ export class InputManager {
         this.emitCharging();
       } else if (!down && this.keyCharging) {
         this.keyCharging = false;
-        this.onChange({ swing: { type: 'flat', dx: this.keyAim(), charged: true } });
+        this.onChange({ swing: { type: 'flat', charged: true } });
         this.emitCharging();
       }
     }
-  }
-
-  // Holding left or right while swinging angles the shot (left wins if both are held).
-  keyAim() {
-    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) return -0.6;
-    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) return 0.6;
-    return 0;
   }
 
   emitMove() {
@@ -187,4 +183,12 @@ function swipeType(dx, dy) {
 
 function aimFromSwipe(dx) {
   return clamp(dx / AIM_SWIPE, -1, 1);
+}
+
+// Ignores a resting thumb and eases small deflections, for fine steps near the ball; full deflection is still full speed.
+function easeStick(x, y) {
+  const length = Math.hypot(x, y);
+  if (length <= STICK_DEAD_ZONE) return [0, 0];
+  const eased = ((length - STICK_DEAD_ZONE) / (1 - STICK_DEAD_ZONE)) ** STICK_CURVE;
+  return [(x / length) * eased, (y / length) * eased];
 }

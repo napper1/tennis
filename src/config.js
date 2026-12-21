@@ -35,9 +35,9 @@ export const CONFIG = {
     maxSpeed: 6.5,
     accel: 30,
     brake: 45,
-    // A swing plants the feet for a moment.
+    // A swing plants the feet, then they ease back up to speed over swingSlowTime (s).
     swingSpeedFactor: 0.45,
-    swingSlowTime: 0.18,
+    swingSlowTime: 0.28,
     // A swing at a ball beyond `reach` but within `diveReach` is a dive: a weak return, then time on the ground.
     diveReach: 3.0,
     diveMaxHeight: 1.4,
@@ -48,8 +48,22 @@ export const CONFIG = {
     swingRecovery: 0.25,
     reach: 1.75,
     // Forgiveness for the human only: a longer reach, a lunge at a ball that has gone by,
-    // and a swing just ahead of an incoming ball stays live for swingBuffer (s) instead of missing.
-    human: { reach: 2.1, maxHitHeight: 3.2, lateDive: true, swingBuffer: 0.25 },
+    // a swing ahead of an incoming ball stays live for swingBuffer (s) and connects when the ball is alongside,
+    // and a swing tapped during recovery fires when it ends, if that is within inputBuffer (s).
+    human: {
+      reach: 2.1,
+      maxHitHeight: 3.2,
+      lateDive: true,
+      swingBuffer: 0.35,
+      inputBuffer: 0.2,
+      // While power is held, the stick's left/right aims the shot instead of moving the player.
+      chargeAims: true,
+      // Auto-positioning: when the ball will pass within `range` (m) in the next `lookahead` (s), the player drifts
+      // to the ideal hitting distance from it. `strength` caps the drift as a share of full stick, so the stick always wins;
+      // `gain` is stick per metre of error; `swingBoost` scales the cap while a swing is waiting on the ball.
+      // Once a ball will pass within reach in aimTime (s) the player is set: the stick only aims, and the drift does the footwork.
+      assist: { range: 2.5, lookahead: 0.8, gain: 1.6, strength: 0.5, swingBoost: 1.7, aimTime: 0.3 },
+    },
     idealDistance: 0.7,
     minHitHeight: 0.08,
     maxHitHeight: 2.9,
@@ -71,20 +85,28 @@ export const CONFIG = {
     qualityAimError: 0.9,
     slowmoDuration: 0.08,
     slowmoScale: 0.25,
+    // Wider perfect windows for the human only.
+    human: { perfectWindow: 0.075, perfectWindowCharged: 0.04 },
   },
 
   shots: {
     flat: { speed: 22, spin: 0, depth: 9.2 },
     topspin: { speed: 20, spin: 1, depth: 9.6 },
     slice: { speed: 15.5, spin: -1, depth: 8.4 },
+    // A soft, sliced touch shot that dies just over the net. `soft` shots ignore charge.
+    drop: { speed: 10, spin: -1, depth: 2.4, soft: true },
+    // A slice struck with the stick pulled back at least this far is a drop shot.
+    dropStick: 0.5,
     // A stretched player's weak, high return that lands short and sits up. Its speed is set by flightTime (s).
     float: { flightTime: 1.9, spin: 0, depth: 5 },
     // errorScale tightens the scatter: a smash is struck from above, close in.
     smash: { speed: 33, spin: 0, depth: 8.2, errorScale: 0.5, maxAimX: 2.8 },
     chargeSpeedBonus: 9,
-    aimGain: 2.4,
-    swipeGain: 2.6,
+    // Full stick (or a full swipe) aims maxAimX (m) from the centre line.
     maxAimX: 3.6,
+    // Angles open up at the net: from `far` (m from the net) in to `near` the widest aim grows to maxAimX here,
+    // and a fully angled shot lands up to depthCut (m) shorter.
+    netAngle: { near: 2.5, far: 7, maxAimX: 3.85, depthCut: 3.2 },
     minNetClearance: 0.12,
     launchHeightError: 0.5,
   },

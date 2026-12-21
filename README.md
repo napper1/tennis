@@ -21,8 +21,9 @@ To try it on a phone, open the "Network" URL that `npm run dev` prints, with the
 | Flat shot | Tap the right half | Click, or J |
 | Topspin | Swipe up on the right half | Q |
 | Slice | Swipe down on the right half | E |
+| Drop shot | Swipe down with the joystick pulled back as the ball is struck | F (or E while holding S / down) |
 | Power shot | Hold the right half, release (ring fills) | Hold Space, release |
-| Aim | Your position relative to the ball, plus horizontal swipe | Holding A/D while swinging |
+| Aim | Hold the joystick left or right as the ball is struck (a white marker shows the target), or swipe sideways. While power is held, left/right only aims. Angles are sharper at the net | Holding A/D as the ball is struck |
 | Smash | Any swing at a ball above head height from inside the court | Same |
 | Serve | Slide left/right along the baseline (between the centre mark and the sideline), tap to toss, tap again near the top | Same |
 | Pause | Pause button (top right) | Esc or P |
@@ -63,7 +64,7 @@ Every gameplay constant is in [`src/config.js`](src/config.js):
 - `ball`: gravity, drag, spin forces (`topspinDown`, `sliceLift`, `curveAccel`), bounce (`restitution`, `topspinKick`, `sliceBounce`, the `friction*` values).
 - `player`: speed, acceleration, reach, swing recovery, charge time.
 - `timing`: perfect windows, speed bonus or penalty, Early/Late drift, aim error, slow-motion.
-- `shots`: speed, spin and target depth for flat, topspin, slice, the floater and the smash, charge bonus, aim gains.
+- `shots`: speed, spin and target depth for flat, topspin, slice, the drop shot, the floater and the smash, charge bonus, aim range and the wider angles at the net.
 - `smash`: the height and depth from which a swing becomes a smash, and its slow motion and camera shake.
 - `pressure`: how spare time and ball speed turn into AI pressure, and when floaters start.
 - `serve`: toss, serve speeds and target area.
