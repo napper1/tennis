@@ -14,6 +14,8 @@ import { contactInfo } from '../player.js';
 const { lerp } = THREE.MathUtils;
 // How long before the ball arrives (s) a player draws the racket back.
 const PREPARE_TIME = 0.45;
+// Base look for each side: near, far.
+const CHARACTER_KEYS = ['zip', 'bolt'];
 // Camera shake amplitude (m) at the start of a smash's shake.
 const SHAKE_SIZE = 0.6;
 
@@ -28,11 +30,9 @@ export class View {
     this.tracker = createTracker();
     buildEnvironment(this.scene, cfg.court);
 
-    this.characters = ['zip', 'bolt'].map((key) => {
-      const c = createCharacter(key);
-      this.scene.add(c.root);
-      return c;
-    });
+    this.characters = [];
+    this.setLook(0, null);
+    this.setLook(1, null);
     this.lineJudge = createLineJudge(cfg.court);
     this.scene.add(this.lineJudge.root);
     this.presenter = buildPresenter();
@@ -93,6 +93,17 @@ export class View {
     }
   }
 
+  // Rebuilds one side's character with look overrides (gear or an opponent's outfit); null restores the default.
+  setLook(side, overrides) {
+    const old = this.characters[side];
+    if (old) {
+      this.scene.remove(old.root);
+      old.root.traverse((object) => object.geometry?.dispose());
+    }
+    this.characters[side] = createCharacter(CHARACTER_KEYS[side], overrides);
+    this.scene.add(this.characters[side].root);
+  }
+
   render(game, alpha, dt) {
     this.time += dt;
     const b = game.ball;
@@ -109,7 +120,7 @@ export class View {
     this.trail.update(game, bx, by, bz, dt);
 
     const ctx = this.animContext;
-    Object.assign(ctx, { ballX: bx, phase: game.phase, time: this.time, dt: game.paused ? 0 : dt, diveRecovery: this.cfg.player.diveRecovery });
+    Object.assign(ctx, { ballX: bx, phase: game.phase, time: this.time, dt: game.paused ? 0 : dt });
     for (let side = 0; side < 2; side++) {
       const player = game.players[side];
       const prev = game.prevPlayers[side];
@@ -117,6 +128,7 @@ export class View {
       ctx.z = lerp(prev.z, player.z, alpha);
       ctx.facing = -sideDir(side);
       ctx.serving = game.isServing(side);
+      ctx.diveRecovery = game.cfgFor(side).player.diveRecovery;
       const timeToBall = contactInfo(player, game.ball).tca;
       ctx.preparing = game.phase === 'rally' && game.rally.lastHitter !== side && timeToBall > 0 && timeToBall < PREPARE_TIME;
       animateCharacter(this.characters[side], player, ctx);

@@ -1,6 +1,6 @@
 // DOM overlay: HUD, screens, orientation handling and settings persistence.
 import { pointLabels } from './scoring.js';
-import { GEAR_SLOTS, applyResult, levelProgress, loadoutFor, restoreProgress } from './progression.js';
+import { GEAR_SLOTS, applyResult, levelProgress, loadoutFor, lookFor, restoreProgress } from './progression.js';
 
 const STORAGE = { difficulty: 'rallypop.difficulty', muted: 'rallypop.muted', progress: 'rallypop.progress' };
 const QUICK_OPPONENT_NAME = 'Bolt';
@@ -109,6 +109,9 @@ export class UI {
     this.game.setGear(0, opponent ? loadoutFor(this.progress, cfg) : null);
     this.opponentName = opponent?.name ?? QUICK_OPPONENT_NAME;
     $('name-far').textContent = this.opponentName;
+    $('dot-far').style.background = opponent?.look?.top ?? '';
+    this.view.setLook(0, opponent ? lookFor(this.progress, cfg) : null);
+    this.view.setLook(1, opponent?.look ?? null);
     this.game.startMatch();
     this.input.reset();
     this.input.enabled = true;

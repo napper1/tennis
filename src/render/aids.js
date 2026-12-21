@@ -1,11 +1,13 @@
-// On-court aids for reading the AI's shots: landing ring, hitting-spot marker and the player's reach ring.
+// On-court aids: landing ring, hitting-spot marker and reach ring for reading the AI's shots, and the player's aim marker.
 // A floater shows both on every difficulty, in the smash colour, with the spot at smash height.
 // A high-bouncing topspin shot gets a bigger landing ring and a hitting spot, in the kicker colour.
 import * as THREE from 'three';
 import { predictBallPath } from '../physics.js';
+import { aimTarget } from '../player.js';
+import { sideDir } from '../court.js';
 
 const FADE_IN = 0.15;
-const COLORS = { landing: '#ff7a4d', contact: '#d4f03c', sitter: '#ff4fa3', kicker: '#ffd23c', reach: '#ffffff', inReach: '#7dff6a' };
+const COLORS = { landing: '#ff7a4d', contact: '#d4f03c', sitter: '#ff4fa3', kicker: '#ffd23c', reach: '#ffffff', inReach: '#7dff6a', aim: '#ffffff' };
 // Height (m) the smash spot marks: comfortably above smash height, on the way down.
 const SMASH_SPOT_HEIGHT = 2.2;
 
@@ -25,6 +27,7 @@ export class ShotAids {
     this.contact = flatMesh(new THREE.CircleGeometry(0.32, 24), COLORS.contact, scene);
     const reach = cfg.player.human.reach;
     this.reach = flatMesh(new THREE.RingGeometry(reach - 0.07, reach, 56), COLORS.reach, scene);
+    this.aim = flatMesh(new THREE.RingGeometry(0.42, 0.6, 4), COLORS.aim, scene);
     this.sitter = false;
     this.kicker = false;
     this.predictedHitId = -1;
@@ -65,6 +68,15 @@ export class ShotAids {
     if (this.contact.visible) {
       this.contact.position.set(contact.x, 0.022, contact.z);
       this.contact.material.opacity = fade * (highBall ? 0.6 + 0.25 * Math.sin(this.age * 10) : 0.4);
+    }
+
+    // Where the stick is aiming the next shot, on every difficulty.
+    this.aim.visible = aiShotIncoming && !game.controllers[0];
+    if (this.aim.visible) {
+      const player = game.players[0];
+      const target = aimTarget(player, player.aimX, this.cfg.shots.flat, this.cfg);
+      this.aim.position.set(target.x, 0.024, sideDir(1) * target.depth);
+      this.aim.material.opacity = fade * 0.7;
     }
 
     // Turns green once the ball's hitting spot is inside the player's reach.

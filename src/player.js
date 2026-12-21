@@ -1,7 +1,9 @@
 // Player entity: movement, contact rating and shot generation. Renderer-independent.
 import { sideDir } from './court.js';
-import { solveShot } from './physics.js';
-import { clamp, clampLength } from './utils.js';
+import { simulate, solveShot } from './physics.js';
+import { clamp, clampLength, smoothstep } from './utils.js';
+
+const NO_PULL = { x: 0, z: 0, set: false };
 
 export function createPlayer(side) {
   return {
@@ -16,6 +18,12 @@ export function createPlayer(side) {
     swingTime: 99,
     swingType: 'flat',
     swingCount: 0,
+    // Left/right stick, -1 to 1, read when the ball is struck to aim the shot.
+    aimX: 0,
+    // Forward/back stick, -1 to 1: positive is away from the net.
+    aimBack: 0,
+    queuedSwing: null,
+    queueTime: 0,
     bufferedSwing: null,
     bufferTime: 0,
     diveTime: 99,
@@ -42,7 +50,7 @@ export function tossApexTime(cfg) {
 export function movePlayer(player, moveX, moveZ, speedScale, dt, cfg) {
   const P = cfg.player;
   const [mx, mz] = clampLength(moveX, moveZ);
-  const swingFactor = player.swingTime < P.swingSlowTime ? P.swingSpeedFactor : 1;
+  const swingFactor = P.swingSpeedFactor + (1 - P.swingSpeedFactor) * smoothstep(player.swingTime / P.swingSlowTime);
   // A diving player ignores the stick and slides to a stop.
   const diving = isDiving(player, cfg);
   const maxSpeed = diving ? 0 : P.maxSpeed * speedScale * (player.charging ? P.chargeSpeedFactor : 1) * swingFactor;
@@ -54,6 +62,32 @@ export function movePlayer(player, moveX, moveZ, speedScale, dt, cfg) {
   player.x = clamp(player.x + player.vx * dt, -P.maxX, P.maxX);
   const dir = sideDir(player.side);
   player.z = dir * clamp((player.z + player.vz * dt) * dir, P.netGap, P.maxDepth);
+}
+
+// A stick-like nudge ({ x, z }, at most `strength` long) towards the ideal hitting distance from where the incoming
+// ball will pass closest. It moves the player along the line to the ball, so the side they chose to hit from is kept.
+// `set` is true once that pass is within reach and about to happen, when the stick should aim instead of move.
+export function contactPull(player, ball, rally, cfg, swinging = false) {
+  const P = cfg.player;
+  const A = P.assist;
+  let bounces = rally.bounces;
+  let nearest = null;
+  simulate(ball, cfg, A.lookahead, (b, t, event) => {
+    if (event?.type === 'net') return true;
+    if (event?.type === 'bounce' && ++bounces >= 2) return true;
+    const hittable = b.y >= P.minHitHeight && b.y <= P.maxHitHeight && !(rally.isServe && bounces === 0);
+    if (!hittable || Math.sign(b.z) !== sideDir(player.side)) return false;
+    const dx = b.x - player.x;
+    const dz = b.z - player.z;
+    const dist = Math.hypot(dx, dz);
+    if (!nearest || dist < nearest.dist) nearest = { dx, dz, dist, t };
+    return false;
+  });
+  if (!nearest || nearest.dist > A.range || nearest.dist < 0.05) return NO_PULL;
+  const set = nearest.dist <= P.reach && (swinging || nearest.t <= A.aimTime);
+  const limit = A.strength * (set ? A.swingBoost : 1);
+  const strength = clamp((nearest.dist - P.idealDistance) * A.gain, -limit, limit);
+  return { x: (nearest.dx / nearest.dist) * strength, z: (nearest.dz / nearest.dist) * strength, set };
 }
 
 export function isDiving(player, cfg) {
@@ -97,13 +131,17 @@ export function contactInfo(player, ball) {
   };
 }
 
-// `lead` (s) is how long ago the player committed to the swing, so a tap is judged from when the finger went down.
 export function rateContact(contact, power, cfg, lead = 0) {
   const P = cfg.player;
   if (contact.dist > P.reach || contact.height < P.minHitHeight || contact.height > P.maxHitHeight) return 'miss';
+  return rateTiming(contact.tca, power, cfg, lead);
+}
+
+// `lead` (s) is how long ago the player committed to the swing, so a tap is judged from when the finger went down.
+export function rateTiming(timeToBall, power, cfg, lead = 0) {
   const T = cfg.timing;
   const window = T.perfectWindow + (T.perfectWindowCharged - T.perfectWindow) * power;
-  const tca = contact.tca + lead;
+  const tca = timeToBall + lead;
   if (Math.abs(tca) <= window) return 'perfect';
   return tca > 0 ? 'early' : 'late';
 }
@@ -122,13 +160,23 @@ export function contactQuality(contact, cfg) {
   return 1 - clamp(off, 0, 1);
 }
 
+// Where a rally shot is aimed, before timing drift and scatter. `aimInput` runs from -1 (left) to 1 (right).
+export function aimTarget(player, aimInput, shot, cfg) {
+  const S = cfg.shots;
+  const N = S.netAngle;
+  const closeness = clamp((N.far - Math.abs(player.z)) / (N.far - N.near), 0, 1);
+  const maxAimX = shot.maxAimX ?? S.maxAimX + (N.maxAimX - S.maxAimX) * closeness;
+  const amount = clamp(aimInput, -1, 1);
+  return { x: amount * maxAimX, depth: shot.depth - N.depthCut * closeness * Math.abs(amount), maxAimX };
+}
+
 // Builds the outgoing ball velocity for a rally shot.
-// aim.targetX overrides positional aiming (used by the AI); aim.errorSd adds scatter.
+// swing.dx aims it (stick or swipe); aim.targetX overrides that (used by the AI); aim.errorSd adds scatter.
 export function computeShot(player, ball, swing, contact, rating, cfg, rng, aim = {}) {
   const S = cfg.shots;
   const T = cfg.timing;
   const shot = S[swing.type];
-  const power = swing.power || 0;
+  const power = shot.soft ? 0 : swing.power || 0;
   const quality = contactQuality(contact, cfg);
   const towards = sideDir(1 - player.side);
 
@@ -140,17 +188,17 @@ export function computeShot(player, ball, swing, contact, rating, cfg, rng, aim 
     T,
   );
   const { errorSd } = rated;
-  // A dive can't be placed by positioning: it goes back down the middle unless swiped.
-  const positionalAim = rating === 'dive' ? 0 : contact.offsetX * S.aimGain;
-  let targetX = aim.targetX ?? positionalAim + (swing.dx || 0) * S.swipeGain;
+  const aimed = aim.targetX === undefined
+    ? aimTarget(player, swing.dx || 0, shot, cfg)
+    : { x: aim.targetX, depth: shot.depth, maxAimX: shot.maxAimX ?? S.maxAimX };
+  let targetX = aimed.x;
   if (rating === 'early' || rating === 'late') {
     const leftSign = -sideDir(player.side);
     targetX += (rating === 'early' ? leftSign : -leftSign) * T.offDrift;
   }
 
-  const maxAimX = shot.maxAimX ?? S.maxAimX;
-  targetX = clamp(targetX, -maxAimX, maxAimX) + rng.gauss(errorSd);
-  const depth = shot.depth + power * 1.2 + rng.gauss(errorSd);
+  targetX = clamp(targetX, -aimed.maxAimX, aimed.maxAimX) + rng.gauss(errorSd);
+  const depth = aimed.depth + power * 1.2 + rng.gauss(errorSd);
   const curve = shot.spin < 0 ? -Math.sign(targetX - ball.x || 1) * 0.6 : 0;
   // A floater always hangs in the air for the same time, however far it has to go.
   const speed = shot.flightTime ? Math.hypot(targetX - ball.x, towards * depth - ball.z) / shot.flightTime : rated.speed;

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Game, createStats } from '../../src/game.js';
 import { CONFIG } from '../../src/config.js';
-import { applyGear, applyResult, levelFor, levelProgress, loadoutFor, matchXp, newProgress, restoreProgress } from '../../src/progression.js';
+import { applyGear, applyResult, levelFor, levelProgress, loadoutFor, lookFor, matchXp, newProgress, restoreProgress } from '../../src/progression.js';
 
 function statsWith({ pointsWon = 0, perfects = 0, aces = 0 } = {}) {
   const stats = createStats();
@@ -67,7 +67,7 @@ describe('match XP', () => {
 
 describe('saved progress', () => {
   it('survives a round trip', () => {
-    const progress = { xp: 600, rung: 3, racquet: 2, shoes: 1 };
+    const progress = { xp: 1000, rung: 3, racquet: 2, shoes: 1, strings: 1 };
     expect(restoreProgress(JSON.stringify(progress), CONFIG)).toEqual(progress);
   });
 
@@ -78,8 +78,8 @@ describe('saved progress', () => {
   });
 
   it('drops gear the saved level has not unlocked', () => {
-    const restored = restoreProgress(JSON.stringify({ xp: 0, rung: 99, racquet: 2, shoes: 7 }), CONFIG);
-    expect(restored).toEqual({ xp: 0, rung: CONFIG.ladder.length, racquet: 0, shoes: 0 });
+    const restored = restoreProgress(JSON.stringify({ xp: 0, rung: 99, racquet: 2, shoes: 7, strings: 1 }), CONFIG);
+    expect(restored).toEqual({ xp: 0, rung: CONFIG.ladder.length, racquet: 0, shoes: 0, strings: 0 });
   });
 });
 
@@ -89,6 +89,33 @@ describe('gear', () => {
     expect(loadout.power).toBe(1.05);
     expect(loadout.speed).toBe(1.1);
     expect(loadout.diveRecovery).toBe(0.85);
+  });
+
+  it('multiplies a stat that two equipped items both change', () => {
+    const loadout = loadoutFor({ ...newProgress(), racquet: 2, strings: 2 }, CONFIG);
+    expect(loadout.power).toBeCloseTo(1.1 * 0.97);
+    expect(loadout.sweetSpot).toBe(1.2);
+  });
+
+  it('collects the look of every equipped item', () => {
+    const look = lookFor({ ...newProgress(), racquet: 1, shoes: 1, strings: 1 }, CONFIG);
+    expect(look).toEqual({ ...CONFIG.gear.racquet[1].look, ...CONFIG.gear.shoes[1].look, ...CONFIG.gear.strings[1].look });
+    expect(lookFor(newProgress(), CONFIG)).toEqual({});
+  });
+
+  it('scales spin and the perfect-timing windows for strings', () => {
+    const geared = applyGear(CONFIG, { spin: 1.2, sweetSpot: 0.9 });
+    expect(geared.shots.topspin.spin).toBeCloseTo(1.2);
+    expect(geared.shots.slice.spin).toBeCloseTo(-1.2);
+    expect(geared.shots.flat.spin).toBeCloseTo(0);
+    expect(geared.timing.perfectWindow).toBeCloseTo(CONFIG.timing.perfectWindow * 0.9);
+    expect(geared.timing.perfectWindowCharged).toBeCloseTo(CONFIG.timing.perfectWindowCharged * 0.9);
+    expect(geared.serve.perfectWindow).toBeCloseTo(CONFIG.serve.perfectWindow * 0.9);
+  });
+
+  it('gives every item above the first tier a look, so gear shows on court', () => {
+    const upgrades = Object.values(CONFIG.gear).flatMap((items) => items.slice(1));
+    expect(upgrades.every((item) => item.look)).toBe(true);
   });
 
   it('scales a copy of the config and leaves the original alone', () => {
@@ -104,7 +131,7 @@ describe('gear', () => {
   });
 
   it('keeps every gear stat within 20% of standard', () => {
-    const items = [...CONFIG.gear.racquet, ...CONFIG.gear.shoes];
+    const items = Object.values(CONFIG.gear).flat();
     const multipliers = items.flatMap((item) => Object.values(item).filter((value) => typeof value === 'number' && value !== item.level));
     for (const multiplier of multipliers) {
       expect(multiplier).toBeGreaterThanOrEqual(0.8);

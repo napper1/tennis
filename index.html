@@ -18,7 +18,7 @@
     <div id="hud" class="hidden">
       <div id="scoreboard">
         <div class="row near"><span class="dot"></span><span class="name">Zip</span><span class="games" id="games-near">0</span><span class="points" id="points-near">0</span></div>
-        <div class="row far"><span class="dot"></span><span class="name" id="name-far">Bolt</span><span class="games" id="games-far">0</span><span class="points" id="points-far">0</span></div>
+        <div class="row far"><span class="dot" id="dot-far"></span><span class="name" id="name-far">Bolt</span><span class="games" id="games-far">0</span><span class="points" id="points-far">0</span></div>
       </div>
       <div id="call"></div>
       <button id="pause-btn" class="icon-btn" aria-label="Pause">&#10074;&#10074;</button>
@@ -43,8 +43,8 @@
           <button id="tour-btn" class="small-btn tour-btn">Tour</button>
           <button id="title-mute-btn" class="small-btn">Sound: On</button>
         </div>
-        <p class="help"><b>Left thumb</b> drag to move &middot; <b>Right thumb</b> tap = flat, swipe up = topspin, swipe down = slice, hold &amp; release = power</p>
-        <p class="help desktop-help">Keys: WASD / arrows move &middot; click or J flat &middot; Q topspin &middot; E slice &middot; hold Space power</p>
+        <p class="help"><b>Left thumb</b> drag to move and aim &middot; <b>Right thumb</b> tap = flat, swipe up = topspin, swipe down = slice (with the left thumb pulled back = drop shot), hold &amp; release = power</p>
+        <p class="help desktop-help">Keys: WASD / arrows move &middot; click or J flat &middot; Q topspin &middot; E slice &middot; F drop shot &middot; hold Space power</p>
       </div>
     </section>
 
@@ -63,6 +63,8 @@
             <div id="gear-racquet" class="gear-row" role="radiogroup" aria-label="Racquet"></div>
             <h3>Shoes</h3>
             <div id="gear-shoes" class="gear-row" role="radiogroup" aria-label="Shoes"></div>
+            <h3>Strings</h3>
+            <div id="gear-strings" class="gear-row" role="radiogroup" aria-label="Strings"></div>
           </div>
         </div>
         <div class="btn-row">

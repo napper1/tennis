@@ -205,7 +205,7 @@ function forearmParts(look) {
 }
 
 // A racket held at the hand, pointing on down the forearm.
-export function buildRacket({ frame, grip }) {
+export function buildRacket({ frame, grip, strings = WHITE }) {
   const parts = [];
   const head = { x: 17, y: 22, centre: -58 };
   box(parts, 6.4, 30, 6.4, 0, -7, 0, grip);
@@ -218,11 +218,11 @@ export function buildRacket({ frame, grip }) {
   parts.push(vertexColored(rim.translate(0, head.centre * UNIT, 0), frame));
   for (let i = -2; i <= 2; i++) {
     const x = i * 5.6;
-    box(parts, 1.4, 2 * head.y * Math.sqrt(1 - (x / head.x) ** 2), 1, x, head.centre, 0, WHITE);
+    box(parts, 1.4, 2 * head.y * Math.sqrt(1 - (x / head.x) ** 2), 1, x, head.centre, 0, strings);
   }
   for (let j = -3; j <= 3; j++) {
     const y = j * 5.5;
-    box(parts, 2 * head.x * Math.sqrt(1 - (y / head.y) ** 2), 1.4, 1, 0, head.centre + y, 0, WHITE);
+    box(parts, 2 * head.x * Math.sqrt(1 - (y / head.y) ** 2), 1.4, 1, 0, head.centre + y, 0, strings);
   }
   const racket = toMesh(parts);
   racket.position.y = HAND_Y * UNIT;
