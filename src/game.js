@@ -254,7 +254,7 @@ export class Game {
   }
 
   hitServe(p, side, swing) {
-    const V = this.cfg.serve;
+    const V = this.cfgFor(side).serve;
     const offset = this.tossTime - (swing.lead || 0) - tossApexTime(this.cfg);
     if (Math.abs(offset) > V.hitWindow) {
       this.emitRating(side, 'miss');

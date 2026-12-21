@@ -136,30 +136,77 @@ export const CONFIG = {
     normal: { landing: true, contact: false, reach: true },
     hard: { landing: false, contact: false, reach: false },
   },
-  // Tour opponents, weakest first. `ai` has the same shape as a difficulty; `assist` picks the on-court aids.
+  // Tour opponents, weakest first. `ai` has the same shape as a difficulty; `assist` picks the on-court aids;
+  // `look` overrides the far character's default look (see render/characters.js).
   ladder: [
-    { name: 'Pip', blurb: 'Club rookie', assist: 'easy', ai: { reaction: 0.34, speed: 0.78, aimError: 0.7, pressureError: 1.9, sitterChance: 0.6, timingSd: 0.075, variety: 0.2, openCourt: 0.15, serveError: 0.9 } },
-    { name: 'Dash', blurb: 'Chases everything', assist: 'normal', ai: { reaction: 0.26, speed: 0.98, aimError: 0.6, pressureError: 1.9, sitterChance: 0.4, timingSd: 0.06, variety: 0.3, openCourt: 0.2, serveError: 0.85 } },
-    { name: 'Ace', blurb: 'Big server', assist: 'normal', ai: { reaction: 0.22, speed: 0.9, aimError: 0.45, pressureError: 2.0, sitterChance: 0.45, timingSd: 0.04, variety: 0.5, openCourt: 0.45, serveError: 0.4 } },
-    { name: 'Volt', blurb: 'Hits the corners', assist: 'normal', ai: { reaction: 0.13, speed: 1.0, aimError: 0.35, pressureError: 1.8, sitterChance: 0.35, timingSd: 0.03, variety: 0.75, openCourt: 0.7, serveError: 0.45 } },
-    { name: 'Bolt', blurb: 'Tour champion', assist: 'hard', ai: { reaction: 0.11, speed: 1.06, aimError: 0.3, pressureError: 1.6, sitterChance: 0.28, timingSd: 0.025, variety: 0.8, openCourt: 0.8, serveError: 0.4 } },
+    {
+      name: 'Pip', blurb: 'Club rookie', assist: 'easy',
+      ai: { reaction: 0.34, speed: 0.78, aimError: 0.7, pressureError: 1.9, sitterChance: 0.6, timingSd: 0.075, variety: 0.2, openCourt: 0.15, serveError: 0.9 },
+      look: {
+        skin: '#f0c29b', hair: 'short', hairColor: '#c9772e', cheek: null, accessory: 'cap', accessoryColor: '#3fae6a', accessoryStripe: '#ffffff',
+        top: '#3fae6a', topKind: 'polo', collar: '#ffffff', sideStripe: null, sleeveLength: 22, band: null,
+        skirt: null, bottom: '#ffffff', shortLength: 22, shortStripe: '#3fae6a', sockStripe: '#3fae6a', shoe: '#ffffff', sole: '#3fae6a',
+        racket: { frame: '#3fae6a', grip: '#2b2a3a' },
+      },
+    },
+    {
+      name: 'Dash', blurb: 'Chases everything', assist: 'normal',
+      ai: { reaction: 0.26, speed: 0.98, aimError: 0.6, pressureError: 1.9, sitterChance: 0.4, timingSd: 0.06, variety: 0.3, openCourt: 0.2, serveError: 0.85 },
+      look: {
+        skin: '#c98f62', hair: 'short', hairColor: '#1d1620', cheek: null, accessoryColor: '#ffffff', accessoryStripe: '#27b3a7',
+        top: '#27b3a7', band: '#ffffff',
+        skirt: null, bottom: '#1f1f2a', shortLength: 18, shortStripe: '#27b3a7', sockStripe: '#27b3a7', shoe: '#ffffff', sole: '#27b3a7',
+        racket: { frame: '#27b3a7', grip: '#2b2a3a' },
+      },
+    },
+    {
+      name: 'Ace', blurb: 'Big server', assist: 'normal',
+      ai: { reaction: 0.22, speed: 0.9, aimError: 0.45, pressureError: 2.0, sitterChance: 0.45, timingSd: 0.04, variety: 0.5, openCourt: 0.45, serveError: 0.4 },
+      look: {
+        skin: '#f0c29b', hair: 'short', hairColor: '#e8c35a', accessory: 'visor', accessoryColor: '#ffffff',
+        top: '#e2503e', topKind: 'polo', collar: '#ffffff', sideStripe: null, sleeveLength: 22, band: '#ffffff',
+        skirt: { color: '#ffffff', length: 26, trim: '#e2503e' }, sockStripe: '#e2503e', shoe: '#ffffff', sole: '#e2503e',
+        racket: { frame: '#e2503e', grip: '#2b2a3a' },
+      },
+    },
+    {
+      name: 'Volt', blurb: 'Hits the corners', assist: 'normal',
+      ai: { reaction: 0.13, speed: 1.0, aimError: 0.35, pressureError: 1.8, sitterChance: 0.35, timingSd: 0.03, variety: 0.75, openCourt: 0.7, serveError: 0.45 },
+      look: {
+        skin: '#b07a57', hair: 'short', hairColor: '#1d1620', cheek: null, accessoryColor: '#1f1f2a', accessoryStripe: '#f5d349',
+        top: '#f5d349', sideStripe: '#1f1f2a', band: '#1f1f2a',
+        skirt: null, bottom: '#1f1f2a', shortLength: 22, shortStripe: '#f5d349', sockStripe: '#1f1f2a', shoe: '#1f1f2a', sole: '#f5d349',
+        racket: { frame: '#f5d349', grip: '#1f1f2a' },
+      },
+    },
+    {
+      name: 'Bolt', blurb: 'Tour champion', assist: 'hard',
+      ai: { reaction: 0.11, speed: 1.06, aimError: 0.3, pressureError: 1.6, sitterChance: 0.28, timingSd: 0.025, variety: 0.8, openCourt: 0.8, serveError: 0.4 },
+    },
   ],
-  // Gear tiers, unlocked at `level`. Every other value is a multiplier on the stat it names (see applyGear).
+  // Gear tiers, unlocked at `level`. Numbers other than `level` are multipliers on the stat they name (see applyGear);
+  // `look` recolours the player's character.
   gear: {
     racquet: [
       { name: 'Club Classic', level: 1, perk: 'Standard' },
-      { name: 'Pop 300', level: 2, perk: '+5% power', power: 1.05, aimError: 0.95 },
-      { name: 'Thunder Pro', level: 4, perk: '+10% power, tighter aim', power: 1.1, aimError: 0.88 },
+      { name: 'Pop 300', level: 2, perk: '+5% power', power: 1.05, aimError: 0.95, look: { racket: { frame: '#3fb8e8', grip: '#2b2a3a' } } },
+      { name: 'Thunder Pro', level: 5, perk: '+10% power, tighter aim', power: 1.1, aimError: 0.88, look: { racket: { frame: '#f5c63d', grip: '#1f1f2a' } } },
     ],
     shoes: [
       { name: 'Court Basics', level: 1, perk: 'Standard' },
-      { name: 'Quicksteps', level: 3, perk: '+5% speed', speed: 1.05, accel: 1.1 },
-      { name: 'Jetstreams', level: 5, perk: '+10% speed, quick recovery', speed: 1.1, accel: 1.2, diveRecovery: 0.85 },
+      { name: 'Quicksteps', level: 3, perk: '+5% speed', speed: 1.05, accel: 1.1, look: { shoe: '#d8f04a', sole: '#1f5a66' } },
+      { name: 'Jetstreams', level: 6, perk: '+10% speed, quick recovery', speed: 1.1, accel: 1.2, diveRecovery: 0.85, look: { shoe: '#ff4fa3', sole: '#ffffff' } },
+    ],
+    // Sidegrades: each gives something up.
+    strings: [
+      { name: 'Synthetic', level: 1, perk: 'Standard' },
+      { name: 'Spin Bite', level: 4, perk: '+15% spin, tighter timing', spin: 1.15, sweetSpot: 0.85, look: { strings: '#d8f04a' } },
+      { name: 'Feather Touch', level: 7, perk: 'Easier timing, -3% power', sweetSpot: 1.2, power: 0.97, look: { strings: '#8fe3ff' } },
     ],
   },
   // levelXp[i] is the total XP needed for level i + 1. rungBonus is per ladder rung, on a win only.
   progression: {
-    levelXp: [0, 120, 300, 550, 900],
+    levelXp: [0, 120, 300, 550, 900, 1300, 1800],
     xp: { win: 50, loss: 15, rungBonus: 15, point: 3, perfect: 2, ace: 8 },
   },
   // Scripted "competent" human stand-in used by tests and the simulation.

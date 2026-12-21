@@ -18,11 +18,12 @@ export const LOOKS = {
   },
 };
 
-export function createCharacter(key) {
-  const look = LOOKS[key];
+// `overrides` replaces parts of the base look: gear for the player, a ladder opponent's outfit for the far side.
+export function createCharacter(key, overrides = null) {
+  const look = { ...LOOKS[key], ...overrides };
   const figure = buildFigure(look);
   // Racket in the right hand, tipped forward off the line of the forearm.
-  const racket = buildRacket(look.racket);
+  const racket = buildRacket({ ...look.racket, strings: look.strings });
   racket.rotation.x = -0.4;
   figure.elbows[0].add(racket);
   return {
