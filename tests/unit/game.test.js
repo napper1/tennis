@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { Game } from '../../src/game.js';
 import { CONFIG } from '../../src/config.js';
 import { createBall, solveShot, simulate, predictLanding } from '../../src/physics.js';
-import { AIController, idleCommand, shotPressure } from '../../src/ai.js';
+import { AIController, idleCommand, shotStrain } from '../../src/ai.js';
 import { createRng } from '../../src/rng.js';
 import { createPlayer, contactInfo, computeShot, rateContact, aimTarget, tossApexTime } from '../../src/player.js';
 
@@ -258,10 +258,11 @@ describe('server movement', () => {
 });
 
 describe('attack loop', () => {
-  it('rates a slow ball with time to spare as no pressure, and a late or fast one as full pressure', () => {
-    expect(shotPressure(0.6, 12, CONFIG)).toBe(0);
-    expect(shotPressure(-0.3, 12, CONFIG)).toBe(1);
-    expect(shotPressure(0.6, 22, CONFIG)).toBe(1);
+  it('rates a slow ball with time to spare as no strain, a late or fast one as 1, and both as 2', () => {
+    expect(shotStrain(0.6, 12, CONFIG)).toBe(0);
+    expect(shotStrain(-0.3, 12, CONFIG)).toBe(1);
+    expect(shotStrain(0.6, 22, CONFIG)).toBe(1);
+    expect(shotStrain(-0.3, 22, CONFIG)).toBe(2);
   });
 
   it('scatters the AI shot more under pressure', () => {
@@ -277,6 +278,42 @@ describe('attack loop', () => {
     const ai = new AIController(1, { ...CONFIG.difficulty.normal, sitterChance: 1 }, createRng(1));
     expect(ai.chooseShot(game, 1).type).toBe('float');
     expect(ai.chooseShot(game, 0).type).not.toBe('float');
+  });
+
+  it('is overwhelmed only by a ball that is both fast and wide', () => {
+    const ai = new AIController(1, { ...CONFIG.difficulty.hard, forcedError: 1 }, createRng(1));
+    expect(ai.pickForcedError(new Game({ seed: 1 }), 1)).toBe(null);
+    expect(ai.pickForcedError(new Game({ seed: 1 }), 2)).not.toBe(null);
+  });
+
+  it.each([['net', 'net'], ['wide', 'out'], ['long', 'out']])('a forced %s error loses the point', (error, reason) => {
+    const game = new Game({ seed: 1 });
+    game.startMatch();
+    const ai = new AIController(1, CONFIG.difficulty.hard, createRng(1));
+    Object.assign(game.players[1], { x: 0, z: -12 });
+    Object.assign(game.ball, { x: 0.7, y: 1, z: -12 });
+    game.launch({ vx: 0, vy: 0, vz: -20, spin: 0, curve: 0 }, 0, false);
+    game.rally.bounces = 1;
+    game.hitRally(game.players[1], 1, { power: 0, ...ai.chooseShot(game, 2, error) });
+    stepUntil(game, () => game.phase !== 'rally');
+    expect(game.stats.log.at(-1)).toMatchObject({ winner: 0, reason });
+  });
+
+  it('a hard, angled smash usually beats even the hard AI', () => {
+    let solidReturns = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const game = new Game({ seed, difficulty: 'hard' });
+      game.startMatch();
+      Object.assign(game.players[0], { x: 0, z: 6 });
+      Object.assign(game.players[1], { x: 0, z: -13 });
+      Object.assign(game.ball, { x: 0.7, y: 2.3, z: 6 });
+      game.launch({ vx: 0, vy: -1, vz: 0, spin: 0, curve: 0 }, 1, false, 'float');
+      game.setInput({ swing: { type: 'flat', dx: 1 } });
+      game.step();
+      stepUntil(game, () => game.phase !== 'rally' || (game.rally.lastHitter === 1 && game.rally.bounces === 1));
+      if (game.phase === 'rally' && game.rally.shotType !== 'float') solidReturns++;
+    }
+    expect(solidReturns).toBeLessThan(15);
   });
 
   it('a floater lands short and sits up above smash height', () => {

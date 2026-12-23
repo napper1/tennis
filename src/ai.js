@@ -10,12 +10,12 @@ export function idleCommand() {
   return { moveX: 0, moveZ: 0, swing: null, charging: false };
 }
 
-// 0 when there was time to spare and the ball is slow, 1 when stretched (no spare time) or overpowered.
-export function shotPressure(slack, ballSpeed, cfg) {
+// 0 when there was time to spare and the ball is slow, 1 when stretched (no spare time) or overpowered, 2 when both.
+export function shotStrain(slack, ballSpeed, cfg) {
   const P = cfg.pressure;
   const stretch = clamp((P.comfortSlack - slack) / P.slackRange, 0, 1);
   const pace = clamp((ballSpeed - P.paceFrom) / (P.paceTo - P.paceFrom), 0, 1);
-  return clamp(stretch + pace, 0, 1);
+  return stretch + pace;
 }
 
 export class AIController {
@@ -57,7 +57,16 @@ export class AIController {
 
     const command = this.moveTo(me, this.plan.x, this.plan.z);
     if (game.time >= this.plan.swingAt) {
-      command.swing = this.chooseShot(game, shotPressure(this.plan.slack, Math.hypot(game.ball.vx, game.ball.vz), game.cfg));
+      const strain = shotStrain(this.plan.slack, Math.hypot(game.ball.vx, game.ball.vz), game.cfg);
+      // Serves never force an error, and an AI already swinging late has made its one.
+      const exempt = game.rally.isServe || this.plan.beaten;
+      const error = exempt ? null : this.pickForcedError(game, strain);
+      if (error === 'whiff') {
+        this.plan.beaten = true;
+        this.plan.swingAt += game.cfg.forcedError.whiffDelay;
+        return command;
+      }
+      command.swing = this.chooseShot(game, strain, error);
       this.plan = null;
     }
     return command;
@@ -130,10 +139,32 @@ export class AIController {
     return { x: pick.x, z: pick.z, slack: pick.slack, swingAt: game.time + pick.t + this.rng.gauss(this.params.timingSd) };
   }
 
+  // How likely (0 to 1) a ball that is both fast and wide is to beat the AI.
+  overwhelm(strain) {
+    return clamp(strain - 1, 0, 1) * this.params.forcedError;
+  }
+
+  // The error an overwhelming ball draws: 'whiff', 'net', 'wide', 'long', or null when the AI gets it back.
+  pickForcedError(game, strain) {
+    if (this.rng.next() >= this.overwhelm(strain)) return null;
+    const { whiff, net, wide, long } = game.cfg.forcedError;
+    let roll = this.rng.range(0, whiff + net + wide + long);
+    if ((roll -= whiff) < 0) return 'whiff';
+    if ((roll -= net) < 0) return 'net';
+    return roll < wide ? 'wide' : 'long';
+  }
+
   // Comfortable shots are placed well; under pressure they scatter, or float up short and high.
-  chooseShot(game, pressure) {
+  // A forced `error` goes into the net, wide or long.
+  chooseShot(game, strain, error = null) {
+    const F = game.cfg.forcedError;
+    if (error === 'net') return { type: 'flat', aim: { targetX: 0, errorSd: 0, crossHeight: F.netCrossHeight } };
+    if (error === 'long') return { type: 'flat', aim: { targetX: 0, errorSd: 0, lift: F.longLift } };
+    if (error === 'wide') return { type: 'flat', aim: { targetX: 0, errorSd: 0, drift: F.wideDrift * this.rng.pick([-1, 1]) } };
     const P = game.cfg.pressure;
-    const sitterOdds = this.params.sitterChance * clamp((pressure - P.sitterFrom) / (1 - P.sitterFrom), 0, 1);
+    const pressure = Math.min(strain, 1);
+    const sitterChance = Math.max(this.params.sitterChance, this.overwhelm(strain));
+    const sitterOdds = sitterChance * clamp((pressure - P.sitterFrom) / (1 - P.sitterFrom), 0, 1);
     if (this.rng.next() < sitterOdds) return { type: 'float', aim: { targetX: this.rng.range(-1.5, 1.5), errorSd: P.sitterError } };
     const type = this.pickShotType(0.6);
     const opponent = game.players[1 - this.side];

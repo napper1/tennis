@@ -41,7 +41,7 @@ The build is a PWA: a service worker caches every file, so once installed it run
 
 ### Attacking
 
-Bolt places comfortable balls well but struggles under pressure: when it has to run hard to reach the ball, or the ball is coming fast (a charged shot, a smash), its shot scatters and is likely to go out. Under heavy pressure it may instead float back a weak, high ball that lands short. A floater is called ("Floater!") and gets a pink landing ring and a pink spot showing where it will be at smash height, on every difficulty. Move in and swing at it above head height from inside the court to smash it: a fast, accurate overhead with slow motion, camera shake and a cheer if it wins the point.
+Bolt places comfortable balls well but struggles under pressure: when it has to run hard to reach the ball, or the ball is coming fast (a charged shot, a smash), its shot scatters and is likely to go out. Under heavy pressure it may instead float back a weak, high ball that lands short. A ball that is both fast and wide, such as an angled smash, can beat it outright: it swings late and misses, or hits the net, wide or long. A smash straight at it is much easier to get back. A floater is called ("Floater!") and gets a pink landing ring and a pink spot showing where it will be at smash height, on every difficulty. Move in and swing at it above head height from inside the court to smash it: a fast, accurate overhead with slow motion, camera shake and a cheer if it wins the point.
 
 ## Test
 
@@ -71,9 +71,10 @@ Every gameplay constant is in [`src/config.js`](src/config.js):
 - `shots`: speed, spin and target depth for flat, topspin, slice, the drop shot, the floater and the smash, charge bonus, aim range and the wider angles at the net.
 - `smash`: the height and depth from which a swing becomes a smash, and its slow motion and camera shake.
 - `pressure`: how spare time and ball speed turn into AI pressure, and when floaters start.
+- `forcedError`: how an overwhelming (fast and wide) ball beats the AI: the odds of a whiff, net, wide or long, and how far each strays.
 - `serve`: toss, serve speeds and target area.
 - `assist`: which ball-reading aids each difficulty shows, and the hitting height used for the hitting spot.
-- `difficulty.easy|normal|hard`: AI reaction delay, speed (fraction of the player's), aim error when comfortable and extra error under pressure, chance of floating a ball under pressure, timing spread, shot variety and how often it aims at the open court.
+- `difficulty.easy|normal|hard`: AI reaction delay, speed (fraction of the player's), aim error when comfortable and extra error under pressure, chance of floating a ball under pressure, chance of a forced error, timing spread, shot variety and how often it aims at the open court.
 - `competent`: the scripted "competent player" used by tests and the simulation.
 
 After changing values, run `npm run sim -- 800` to check rally length and win rates, then `npm test`.

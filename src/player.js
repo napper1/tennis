@@ -171,7 +171,8 @@ export function aimTarget(player, aimInput, shot, cfg) {
 }
 
 // Builds the outgoing ball velocity for a rally shot.
-// swing.dx aims it (stick or swipe); aim.targetX overrides that (used by the AI); aim.errorSd adds scatter.
+// swing.dx aims it (stick or swipe); aim.targetX overrides that (used by the AI); aim.errorSd adds scatter;
+// for a forced error, aim.drift (m) pushes it sideways, aim.lift (m/s) up, and aim.crossHeight (m) sets how high it meets the net.
 export function computeShot(player, ball, swing, contact, rating, cfg, rng, aim = {}) {
   const S = cfg.shots;
   const T = cfg.timing;
@@ -197,13 +198,15 @@ export function computeShot(player, ball, swing, contact, rating, cfg, rng, aim 
     targetX += (rating === 'early' ? leftSign : -leftSign) * T.offDrift;
   }
 
-  targetX = clamp(targetX, -aimed.maxAimX, aimed.maxAimX) + rng.gauss(errorSd);
+  targetX = clamp(targetX, -aimed.maxAimX, aimed.maxAimX) + (aim.drift ?? 0) + rng.gauss(errorSd);
   const depth = aimed.depth + power * 1.2 + rng.gauss(errorSd);
   const curve = shot.spin < 0 ? -Math.sign(targetX - ball.x || 1) * 0.6 : 0;
   // A floater always hangs in the air for the same time, however far it has to go.
   const speed = shot.flightTime ? Math.hypot(targetX - ball.x, towards * depth - ball.z) / shot.flightTime : rated.speed;
   const velocity = solveShot(ball, { x: targetX, z: towards * depth }, speed, shot.spin, curve, cfg);
-  velocity.vy += rng.gauss(S.launchHeightError * errorSd);
+  const timeToNet = Math.abs(ball.z / velocity.vz);
+  if (aim.crossHeight !== undefined) velocity.vy = (aim.crossHeight - ball.y) / timeToNet + (cfg.ball.gravity * timeToNet) / 2;
+  velocity.vy += (aim.lift ?? 0) + rng.gauss(S.launchHeightError * errorSd);
   return { ...velocity, spin: shot.spin, curve, target: { x: targetX, z: towards * depth } };
 }
 
