@@ -81,11 +81,11 @@ export function applyGear(cfg, gear) {
   if (!gear) return cfg;
   const { power = 1, aimError = 1, speed = 1, accel = 1, diveRecovery = 1, spin = 1, sweetSpot = 1 } = gear;
   const scaleShot = (shot) => ({ ...shot, speed: shot.speed * power, spin: shot.spin * spin });
-  const { flat, topspin, slice, smash } = cfg.shots;
+  const { flat, topspin, slice, smash, paint } = cfg.shots;
   const serveSpeeds = Object.fromEntries(Object.entries(cfg.serve.speeds).map(([type, value]) => [type, value * power]));
   return {
     ...cfg,
-    shots: { ...cfg.shots, flat: scaleShot(flat), topspin: scaleShot(topspin), slice: scaleShot(slice), smash: scaleShot(smash) },
+    shots: { ...cfg.shots, flat: scaleShot(flat), topspin: scaleShot(topspin), slice: scaleShot(slice), smash: scaleShot(smash), paint: scaleShot(paint) },
     serve: { ...cfg.serve, speeds: serveSpeeds, perfectWindow: cfg.serve.perfectWindow * sweetSpot },
     timing: {
       ...cfg.timing,

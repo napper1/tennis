@@ -5,7 +5,7 @@ import { createBall, cloneBall, stepBall } from './physics.js';
 import { isInCourt, isInServiceBox, serveLayout, sideDir } from './court.js';
 import { newScore, awardPoint, isDeuceCourt } from './scoring.js';
 import {
-  createPlayer, placePlayer, movePlayer, contactPull, contactInfo, rateContact, rateTiming, canDive, startDive, isSmash, computeShot, computeServe, tossApexTime,
+  createPlayer, placePlayer, movePlayer, contactPull, contactInfo, rateContact, rateTiming, canDive, startDive, isSmash, canPaint, computeShot, computeServe, tossApexTime,
 } from './player.js';
 import { AIController } from './ai.js';
 import { applyGear } from './progression.js';
@@ -324,9 +324,12 @@ export class Game {
     p.bufferedSwing = null;
     p.swingTime = 0;
     const dropped = swing.type === 'slice' && p.aimBack >= cfg.shots.dropStick;
-    const type = rating !== 'dive' && isSmash(p, contact, cfg) ? 'smash' : dropped ? 'drop' : swing.type;
     // The stick aims the shot as it is struck; a swipe's own direction comes first.
-    const stroke = { ...swing, type, dx: swing.dx || p.aimX };
+    const dx = swing.dx || p.aimX;
+    const drive = swing.type === 'flat' || swing.type === 'topspin';
+    const painted = drive && rating === 'perfect' && canPaint(dx, swing.power, this.players[1 - side], cfg);
+    const type = rating !== 'dive' && isSmash(p, contact, cfg) ? 'smash' : painted ? 'paint' : dropped ? 'drop' : swing.type;
+    const stroke = { ...swing, type, dx: type === 'paint' ? Math.sign(dx) : dx };
     p.swingType = type;
     const shot = computeShot(p, this.ball, stroke, contact, rating, cfg, this.rng, swing.aim);
     this.launch(shot, side, false, type);
@@ -356,7 +359,7 @@ export class Game {
       this.slowmo = smash ? this.cfg.smash.slowmoDuration : this.cfg.timing.slowmoDuration;
     }
     this.emit({ type: 'hit', side, rating, shot: swing.type, power: swing.power, x: this.ball.x, y: this.ball.y, z: this.ball.z });
-    this.emitRating(side, smash && rating === 'perfect' ? 'smash' : rating);
+    this.emitRating(side, rating === 'perfect' && (smash || swing.type === 'paint') ? swing.type : rating);
   }
 
   emitRating(side, rating) {
@@ -400,6 +403,10 @@ export class Game {
         return this.rally.isServe ? this.fault('out') : this.endPoint(receiver, 'out');
       }
       this.rally.bounces = 1;
+      if (this.rally.shotType === 'paint') {
+        if (hitter === 0 && !this.autoplay) this.slowmo = this.cfg.paint.slowmoDuration;
+        this.emit({ type: 'painted', side: hitter, x: event.x, z: event.z });
+      }
       return;
     }
     const ace = this.rally.isServe && hitter === this.score.server;
@@ -430,11 +437,13 @@ export class Game {
     if (reason === 'out') s.outs++;
     const smashWinner = this.rally.shotType === 'smash' && winner === this.rally.lastHitter;
     if (smashWinner) s.smashWinners++;
+    const paintWinner = this.rally.shotType === 'paint' && winner === this.rally.lastHitter;
+    if (paintWinner) s.paintWinners++;
     s.log.push({ winner, reason, shots: this.rally.shots, server: before.server });
     this.players[winner].pose = 'celebrate';
     this.players[1 - winner].pose = 'sad';
     this.players.forEach((p) => { p.poseTime = 0; });
-    this.emit({ type: 'point', winner, reason, smash: smashWinner, gameWon: this.score.games[winner] !== before.games[winner] });
+    this.emit({ type: 'point', winner, reason, smash: smashWinner, paint: paintWinner, gameWon: this.score.games[winner] !== before.games[winner] });
     this.phase = 'pointOver';
     this.phaseTimer = this.cfg.match.pointPause;
   }
@@ -517,7 +526,7 @@ export class Game {
 export function createStats() {
   return {
     points: 0, pointsWon: [0, 0], perfects: [0, 0], rallyShots: 0, aces: 0, faults: 0, doubleFaults: 0, netFaults: 0, outs: 0,
-    sitters: 0, smashes: 0, smashWinners: 0, ratings: {}, log: [],
+    sitters: 0, smashes: 0, smashWinners: 0, paintWinners: 0, ratings: {}, log: [],
   };
 }
 

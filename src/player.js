@@ -151,6 +151,13 @@ export function isSmash(player, contact, cfg) {
   return contact.height >= cfg.smash.minHeight && Math.abs(player.z) <= cfg.smash.maxDepth;
 }
 
+// True when a charged, fully aimed shot has open court to paint the line into. Timing is judged separately.
+export function canPaint(aimInput, power, opponent, cfg) {
+  const { minPower, minAim, openCourt } = cfg.paint;
+  const lineX = Math.sign(aimInput) * cfg.court.halfWidthSingles;
+  return power >= minPower && Math.abs(aimInput) >= minAim && Math.abs(lineX - opponent.x) >= openCourt;
+}
+
 // 1 at the ideal contact distance, falling towards 0 at the edge of reach (or when jammed).
 export function contactQuality(contact, cfg) {
   const { reach, idealDistance } = cfg.player;

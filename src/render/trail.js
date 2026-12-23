@@ -10,7 +10,7 @@ const HISTORY = 60;
 const WEAK_SPEED = 13;
 const STRONG_SPEED = 28;
 const FADE_AFTER_BOUNCE = 0.5;
-const COLORS = { flat: '#fbf6ea', topspin: '#ff9f43', slice: '#5ec8ff', drop: '#5ec8ff', power: '#ff4fa3' };
+const COLORS = { flat: '#fbf6ea', topspin: '#ff9f43', slice: '#5ec8ff', drop: '#5ec8ff', power: '#ff4fa3', paint: '#ffc933' };
 
 export class PowerTrail {
   constructor(scene, ballRadius) {
@@ -59,7 +59,7 @@ export class PowerTrail {
     const { vx, vz } = game.ball;
     const speed = Math.hypot(vx, vz);
     this.strength = THREE.MathUtils.clamp((speed - WEAK_SPEED) / (STRONG_SPEED - WEAK_SPEED), 0, 1);
-    const powerShot = shot.power >= 0.8 || (shot.rating === 'perfect' && this.strength > 0.6);
+    const powerShot = shot.shot !== 'paint' && (shot.power >= 0.8 || (shot.rating === 'perfect' && this.strength > 0.6));
     this.material.color.set(powerShot ? COLORS.power : COLORS[shot.shot] ?? COLORS.flat);
     this.points.length = 0;
     this.bounceAge = null;

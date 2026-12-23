@@ -4,7 +4,7 @@ import { GEAR_SLOTS, applyResult, levelProgress, loadoutFor, lookFor, restorePro
 
 const STORAGE = { difficulty: 'rallypop.difficulty', muted: 'rallypop.muted', progress: 'rallypop.progress' };
 const QUICK_OPPONENT_NAME = 'Bolt';
-const RATING_TEXT = { perfect: 'Nice!', smash: 'Smash!', early: 'Early', late: 'Late', dive: 'Dive!', miss: 'Miss' };
+const RATING_TEXT = { perfect: 'Nice!', smash: 'Smash!', paint: 'Painter!', early: 'Early', late: 'Late', dive: 'Dive!', miss: 'Miss' };
 const RATING_DURATION = 0.7;
 const REASON_TEXT = { out: 'Out', net: 'Net', ace: 'Ace!', 'double-fault': 'Double fault', winner: '', forced: '' };
 
@@ -220,7 +220,7 @@ export class UI {
     for (const e of events) {
       switch (e.type) {
         case 'hit':
-          if (e.shot === 'smash') {
+          if (e.shot === 'smash' || e.shot === 'paint') {
             this.sfx.play('smash');
             if (e.side === 0) navigator.vibrate?.(45);
           } else {
@@ -238,6 +238,9 @@ export class UI {
         case 'bounce':
           this.sfx.play('bounce', e.impactSpeed / 8);
           break;
+        case 'painted':
+          this.call('On the line!');
+          break;
         case 'net':
           this.sfx.play('net');
           break;
@@ -247,8 +250,8 @@ export class UI {
           break;
         case 'point':
           this.sfx.play(e.winner === 0 ? 'point' : 'lose');
-          if (e.smash) this.sfx.play('cheer');
-          this.call(e.gameWon ? `Game ${e.winner === 0 ? 'Zip' : this.opponentName}` : e.smash ? 'Put away!' : REASON_TEXT[e.reason] || '');
+          if (e.smash || e.paint) this.sfx.play('cheer');
+          this.call(e.gameWon ? `Game ${e.winner === 0 ? 'Zip' : this.opponentName}` : e.smash ? 'Put away!' : e.paint ? 'What a shot!' : REASON_TEXT[e.reason] || '');
           break;
         case 'match':
           this.sfx.play(e.winner === 0 ? 'win' : 'lose');
@@ -354,6 +357,7 @@ export class UI {
     const early = game.stats.points < 2;
     const floaterIncoming = game.phase === 'rally' && game.rally.shotType === 'float' && game.rally.lastHitter === 1;
     if (floaterIncoming && game.stats.smashes < 3) text = 'Move under it and tap to smash';
+    else if (game.players[0].charging && game.phase === 'rally' && game.stats.paintWinners < 2) text = 'Aim fully at the open side: gold = paint the line';
     else if (game.isServing(0)) text = game.phase === 'toss' ? 'Tap again at the top to serve' : 'Tap the right side to toss';
     else if (early && game.phase === 'serve') text = 'Drag on the left side to move';
     else if (early && game.phase === 'rally') text = 'Tap the right side as the ball arrives';

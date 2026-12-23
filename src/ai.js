@@ -49,7 +49,9 @@ export class AIController {
       this.plan = null;
       return this.moveTo(me, game.ball.x * 0.25, sideDir(this.side) * (game.cfg.court.halfLength + game.cfg.player.homeBehind));
     }
-    if (this.plannedHitId !== game.rally.hitId && game.time - game.rally.hitTime >= this.params.reaction) {
+    const painted = game.rally.shotType === 'paint';
+    const reaction = this.params.reaction + (painted ? game.cfg.paint.freeze : 0);
+    if (this.plannedHitId !== game.rally.hitId && game.time - game.rally.hitTime >= reaction) {
       this.plannedHitId = game.rally.hitId;
       this.plan = this.makePlan(game, me);
     }
@@ -60,7 +62,7 @@ export class AIController {
       const strain = shotStrain(this.plan.slack, Math.hypot(game.ball.vx, game.ball.vz), game.cfg);
       // Serves never force an error, and an AI already swinging late has made its one.
       const exempt = game.rally.isServe || this.plan.beaten;
-      const error = exempt ? null : this.pickForcedError(game, strain);
+      const error = exempt ? null : painted ? this.pickPaintError(game) : this.pickForcedError(game, strain);
       if (error === 'whiff') {
         this.plan.beaten = true;
         this.plan.swingAt += game.cfg.forcedError.whiffDelay;
@@ -152,6 +154,11 @@ export class AIController {
     if ((roll -= whiff) < 0) return 'whiff';
     if ((roll -= net) < 0) return 'net';
     return roll < wide ? 'wide' : 'long';
+  }
+
+  // A painted line almost always goes past the AI's racket.
+  pickPaintError(game) {
+    return this.rng.next() < game.cfg.paint.returnChance ? null : 'whiff';
   }
 
   // Comfortable shots are placed well; under pressure they scatter, or float up short and high.
