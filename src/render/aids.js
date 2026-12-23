@@ -3,11 +3,11 @@
 // A high-bouncing topspin shot gets a bigger landing ring and a hitting spot, in the kicker colour.
 import * as THREE from 'three';
 import { predictBallPath } from '../physics.js';
-import { aimTarget } from '../player.js';
+import { aimTarget, canPaint } from '../player.js';
 import { sideDir } from '../court.js';
 
 const FADE_IN = 0.15;
-const COLORS = { landing: '#ff7a4d', contact: '#d4f03c', sitter: '#ff4fa3', kicker: '#ffd23c', reach: '#ffffff', inReach: '#7dff6a', aim: '#ffffff' };
+const COLORS = { landing: '#ff7a4d', contact: '#d4f03c', sitter: '#ff4fa3', kicker: '#ffd23c', reach: '#ffffff', inReach: '#7dff6a', aim: '#ffffff', paint: '#ffc933' };
 // Height (m) the smash spot marks: comfortably above smash height, on the way down.
 const SMASH_SPOT_HEIGHT = 2.2;
 
@@ -74,7 +74,13 @@ export class ShotAids {
     this.aim.visible = aiShotIncoming && !game.controllers[0];
     if (this.aim.visible) {
       const player = game.players[0];
-      const target = aimTarget(player, player.aimX, this.cfg.shots.flat, this.cfg);
+      // Turns gold on the sideline when a perfect release would paint it.
+      const power = player.bufferedSwing?.power ?? player.charge;
+      const paint = canPaint(player.aimX, power, game.players[1], this.cfg);
+      const target = paint
+        ? aimTarget(player, Math.sign(player.aimX), this.cfg.shots.paint, this.cfg)
+        : aimTarget(player, player.aimX, this.cfg.shots.flat, this.cfg);
+      this.aim.material.color.set(paint ? COLORS.paint : COLORS.aim);
       this.aim.position.set(target.x, 0.024, sideDir(1) * target.depth);
       this.aim.material.opacity = fade * 0.7;
     }

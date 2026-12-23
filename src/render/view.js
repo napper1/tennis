@@ -18,6 +18,7 @@ const PREPARE_TIME = 0.45;
 const CHARACTER_KEYS = ['zip', 'bolt'];
 // Camera shake amplitude (m) at the start of a smash's shake.
 const SHAKE_SIZE = 0.6;
+const PAINT_COLOR = '#ffc933';
 
 export class View {
   constructor(canvas, cfg) {
@@ -74,6 +75,9 @@ export class View {
           this.particles.burst(e.x, e.y, e.z, 40, '#ff4fa3', 6);
           this.flash.pop(e.x, e.y, e.z, 3, '#ff4fa3');
           this.shake = this.cfg.smash.shake;
+        } else if (e.shot === 'paint') {
+          this.particles.burst(e.x, e.y, e.z, 34, PAINT_COLOR, 5);
+          this.flash.pop(e.x, e.y, e.z, 2.8, PAINT_COLOR);
         } else {
           this.particles.burst(e.x, e.y, e.z, perfect ? 26 : 7, perfect ? '#d4f03c' : '#fbf6ea', perfect ? 4.5 : 2.5);
           this.flash.pop(e.x, e.y, e.z, perfect ? 2.2 : 1.3, perfect ? '#d4f03c' : '#fbf6ea');
@@ -81,6 +85,11 @@ export class View {
         this.trail.onHit(e);
         // A dive moves the player for real, so it needs no drawn step.
         if (e.rating !== 'dive') startLunge(this.characters[e.side], game.players[e.side], e.x, e.z);
+      } else if (e.type === 'painted') {
+        // Chalk flies up off the line.
+        this.particles.burst(e.x, 0.05, e.z, 45, '#ffffff', 4.5);
+        this.flash.pop(e.x, 0.3, e.z, 2.6, PAINT_COLOR);
+        this.shake = this.cfg.smash.shake;
       } else if (e.type === 'call') {
         callOut(this.lineJudge);
       } else if (e.type === 'bounce' && e.phase === 'rally') {

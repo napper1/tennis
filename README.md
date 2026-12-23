@@ -28,6 +28,7 @@ The build is a PWA: a service worker caches every file, so once installed it run
 | Drop shot | Swipe down with the joystick pulled back as the ball is struck | F (or E while holding S / down) |
 | Power shot | Hold the right half, release (ring fills) | Hold Space, release |
 | Aim | Hold the joystick left or right as the ball is struck (a white marker shows the target), or swipe sideways. While power is held, left/right only aims. Angles are sharper at the net | Holding A/D as the ball is struck |
+| Paint the line | Hold power with the joystick fully towards the open side (the marker turns gold on the sideline), and release with perfect timing | Hold Space and A/D, release |
 | Smash | Any swing at a ball above head height from inside the court | Same |
 | Serve | Slide left/right along the baseline (between the centre mark and the sideline), tap to toss, tap again near the top | Same |
 | Pause | Pause button (top right) | Esc or P |
@@ -42,6 +43,8 @@ The build is a PWA: a service worker caches every file, so once installed it run
 ### Attacking
 
 Bolt places comfortable balls well but struggles under pressure: when it has to run hard to reach the ball, or the ball is coming fast (a charged shot, a smash), its shot scatters and is likely to go out. Under heavy pressure it may instead float back a weak, high ball that lands short. A ball that is both fast and wide, such as an angled smash, can beat it outright: it swings late and misses, or hits the net, wide or long. A smash straight at it is much easier to get back. A floater is called ("Floater!") and gets a pink landing ring and a pink spot showing where it will be at smash height, on every difficulty. Move in and swing at it above head height from inside the court to smash it: a fast, accurate overhead with slow motion, camera shake and a cheer if it wins the point.
+
+**Painting the line** is the best shot in the game: a power shot, aimed fully at the side Bolt has left open and released with perfect timing, lands on the sideline and almost never comes back. The aim marker jumps to the sideline and turns gold when it is on. Mistime it and it is an ordinary power shot.
 
 ## Test
 
@@ -70,6 +73,7 @@ Every gameplay constant is in [`src/config.js`](src/config.js):
 - `timing`: perfect windows, speed bonus or penalty, Early/Late drift, aim error, slow-motion.
 - `shots`: speed, spin and target depth for flat, topspin, slice, the drop shot, the floater and the smash, charge bonus, aim range and the wider angles at the net.
 - `smash`: the height and depth from which a swing becomes a smash, and its slow motion and camera shake.
+- `paint`: the charge, aim and open court a line-painting winner needs, how long it wrong-foots the AI and how often the AI gets one back.
 - `pressure`: how spare time and ball speed turn into AI pressure, and when floaters start.
 - `forcedError`: how an overwhelming (fast and wide) ball beats the AI: the odds of a whiff, net, wide or long, and how far each strays.
 - `serve`: toss, serve speeds and target area.

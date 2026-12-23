@@ -133,6 +133,7 @@ button {
 #rating.pop { animation: pop 0.7s ease-out forwards; }
 #rating.perfect { color: var(--lime); font-size: 32px; }
 #rating.miss { color: #ff8f8f; }
+#rating.paint { color: #ffc933; font-size: 40px; }
 #rating.smash { color: #ff4fa3; font-size: 40px; }
 @keyframes pop {
   0% { opacity: 0; transform: translate(-50%, -60%) scale(0.6); }

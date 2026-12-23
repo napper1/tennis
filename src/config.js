@@ -101,6 +101,8 @@ export const CONFIG = {
     float: { flightTime: 1.9, spin: 0, depth: 5 },
     // errorScale tightens the scatter: a smash is struck from above, close in.
     smash: { speed: 33, spin: 0, depth: 8.2, errorScale: 0.5, maxAimX: 2.8 },
+    // A charged winner struck onto the sideline itself (see `paint` below).
+    paint: { speed: 25, spin: 0, depth: 9.4, errorScale: 0.08, maxAimX: 4.08 },
     chargeSpeedBonus: 9,
     // Full stick (or a full swipe) aims maxAimX (m) from the centre line.
     maxAimX: 3.6,
@@ -132,6 +134,10 @@ export const CONFIG = {
 
   // Any rally swing at a ball this high, from inside this depth (m from the net), is a smash.
   smash: { minHeight: 1.9, maxDepth: 10.5, slowmoDuration: 0.3, shake: 0.25 },
+
+  // A perfectly timed flat or topspin shot with at least minPower charge and minAim stick paints the line,
+  // if the opponent is openCourt (m) or more from that sideline. It wrong-foots the AI for freeze (s), and it rarely gets one back.
+  paint: { minPower: 0.6, minAim: 0.7, openCourt: 3, freeze: 0.15, returnChance: 0.04, slowmoDuration: 0.35 },
 
   // How hard a shot is for the AI to return, 0 (comfortable) to 1 (stretched or overpowered).
   // Stretch comes from the spare time (s) its plan left to reach the ball; pace from the ball's speed (m/s) at contact.
