@@ -42,7 +42,7 @@ The build is a PWA: a service worker caches every file, so once installed it run
 
 ### Attacking
 
-Bolt places comfortable balls well but struggles under pressure: when it has to run hard to reach the ball, or the ball is coming fast (a charged shot, a smash), its shot scatters and is likely to go out. Under heavy pressure it may instead float back a weak, high ball that lands short. A ball that is both fast and wide, such as an angled smash, can beat it outright: it swings late and misses, or hits the net, wide or long. A smash straight at it is much easier to get back. A floater is called ("Floater!") and gets a pink landing ring and a pink spot showing where it will be at smash height, on every difficulty. Move in and swing at it above head height from inside the court to smash it: a fast, accurate overhead with slow motion, camera shake and a cheer if it wins the point.
+Bolt places comfortable balls well but struggles under pressure: when it has to run hard to reach the ball, or the ball is coming fast (a charged shot, a smash), its shot scatters and is likely to go out. Under heavy pressure it may instead float back a weak, high ball that lands short. Moving it around builds an advantage: the further it has to run sideways, the weaker its shot and the slower it gets back to the middle, so aim at one side and then the other to open up the court. A ball that is both fast and wide, such as an angled smash, can beat it outright: it swings late and misses, or hits the net, wide or long. A smash straight at it is much easier to get back. A floater is called ("Floater!") and gets a pink landing ring and a pink spot showing where it will be at smash height, on every difficulty. Move in and swing at it above head height from inside the court to smash it: a fast, accurate overhead with slow motion, camera shake and a cheer if it wins the point.
 
 **Painting the line** is the best shot in the game: a power shot, aimed fully at the side Bolt has left open and released with perfect timing, lands on the sideline and almost never comes back. Bolt covers both lines from the centre, so pull them to one side first. The aim marker jumps to the sideline and turns gold when it is on. Mistime it and it is an ordinary power shot.
 
@@ -75,10 +75,11 @@ Every gameplay constant is in [`src/config.js`](src/config.js):
 - `smash`: the height and depth from which a swing becomes a smash, and its slow motion and camera shake.
 - `paint`: the charge, aim and open court a line-painting winner needs, how long it wrong-foots the AI and how often the AI gets one back.
 - `pressure`: how spare time and ball speed turn into AI pressure, and when floaters start.
+- `effort`: how far a sideways run has to be to put pressure on the AI and slow its recovery.
 - `forcedError`: how an overwhelming (fast and wide) ball beats the AI: the odds of a whiff, net, wide or long, and how far each strays.
 - `serve`: toss, serve speeds and target area.
 - `assist`: which ball-reading aids each difficulty shows, and the hitting height used for the hitting spot.
-- `difficulty.easy|normal|hard`: AI reaction delay, speed (fraction of the player's), aim error when comfortable and extra error under pressure, chance of floating a ball under pressure, chance of a forced error, timing spread, shot variety and how often it aims at the open court.
+- `difficulty.easy|normal|hard`: AI reaction delay, speed (fraction of the player's), aim error when comfortable and extra error under pressure, chance of floating a ball under pressure, chance of a forced error, timing spread, shot variety, how often it aims at the open court and how much a long run slows its recovery.
 - `competent`: the scripted "competent player" used by tests and the simulation.
 
 After changing values, run `npm run sim -- 800` to check rally length and win rates, then `npm test`.

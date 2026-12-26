@@ -18,6 +18,12 @@ export function shotStrain(slack, ballSpeed, cfg) {
   return stretch + pace;
 }
 
+// How hard a sideways run (m) for the ball is: 0 for a few steps, 1 for a full stretch across the court.
+export function runEffort(distance, cfg) {
+  const { runFrom, runTo } = cfg.effort;
+  return clamp((distance - runFrom) / (runTo - runFrom), 0, 1);
+}
+
 export class AIController {
   constructor(side, params, rng) {
     this.side = side;
@@ -31,6 +37,7 @@ export class AIController {
     this.plannedHitId = -1;
     this.serveAt = null;
     this.swingAtToss = null;
+    this.recoverySpeed = 1;
   }
 
   get speedScale() {
@@ -47,7 +54,8 @@ export class AIController {
     const incoming = game.phase === 'rally' && game.rally.lastHitter !== this.side;
     if (!incoming) {
       this.plan = null;
-      return this.moveTo(me, game.ball.x * 0.25, sideDir(this.side) * (game.cfg.court.halfLength + game.cfg.player.homeBehind));
+      const home = this.moveTo(me, game.ball.x * 0.25, sideDir(this.side) * (game.cfg.court.halfLength + game.cfg.player.homeBehind));
+      return { ...home, moveX: home.moveX * this.recoverySpeed, moveZ: home.moveZ * this.recoverySpeed };
     }
     const painted = game.rally.shotType === 'paint';
     const reaction = this.params.reaction + (painted ? game.cfg.paint.freeze : 0);
@@ -68,7 +76,8 @@ export class AIController {
         this.plan.swingAt += game.cfg.forcedError.whiffDelay;
         return command;
       }
-      command.swing = this.chooseShot(game, strain, error);
+      command.swing = this.chooseShot(game, strain, error, this.plan.effort);
+      this.recoverySpeed = 1 - this.params.recoverySlow * this.plan.effort;
       this.plan = null;
     }
     return command;
@@ -138,7 +147,7 @@ export class AIController {
     }
     const pick = best || fallback;
     if (!pick) return null;
-    return { x: pick.x, z: pick.z, slack: pick.slack, swingAt: game.time + pick.t + this.rng.gauss(this.params.timingSd) };
+    return { x: pick.x, z: pick.z, slack: pick.slack, effort: runEffort(Math.abs(pick.x - me.x), cfg), swingAt: game.time + pick.t + this.rng.gauss(this.params.timingSd) };
   }
 
   // How likely (0 to 1) a ball that is both fast and wide is to beat the AI.
@@ -163,13 +172,13 @@ export class AIController {
 
   // Comfortable shots are placed well; under pressure they scatter, or float up short and high.
   // A forced `error` goes into the net, wide or long.
-  chooseShot(game, strain, error = null) {
+  chooseShot(game, strain, error = null, effort = 0) {
     const F = game.cfg.forcedError;
     if (error === 'net') return { type: 'flat', aim: { targetX: 0, errorSd: 0, crossHeight: F.netCrossHeight } };
     if (error === 'long') return { type: 'flat', aim: { targetX: 0, errorSd: 0, lift: F.longLift } };
     if (error === 'wide') return { type: 'flat', aim: { targetX: 0, errorSd: 0, drift: F.wideDrift * this.rng.pick([-1, 1]) } };
     const P = game.cfg.pressure;
-    const pressure = Math.min(strain, 1);
+    const pressure = Math.max(Math.min(strain, 1), effort);
     const sitterChance = Math.max(this.params.sitterChance, this.overwhelm(strain));
     const sitterOdds = sitterChance * clamp((pressure - P.sitterFrom) / (1 - P.sitterFrom), 0, 1);
     if (this.rng.next() < sitterOdds) return { type: 'float', aim: { targetX: this.rng.range(-1.5, 1.5), errorSd: P.sitterError } };

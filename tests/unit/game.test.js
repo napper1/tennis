@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { Game } from '../../src/game.js';
 import { CONFIG } from '../../src/config.js';
 import { createBall, solveShot, simulate, predictLanding } from '../../src/physics.js';
-import { AIController, idleCommand, shotStrain } from '../../src/ai.js';
+import { AIController, idleCommand, runEffort, shotStrain } from '../../src/ai.js';
 import { createRng } from '../../src/rng.js';
 import { createPlayer, contactInfo, computeShot, rateContact, aimTarget, tossApexTime } from '../../src/player.js';
 
@@ -278,6 +278,30 @@ describe('attack loop', () => {
     const ai = new AIController(1, { ...CONFIG.difficulty.normal, sitterChance: 1 }, createRng(1));
     expect(ai.chooseShot(game, 1).type).toBe('float');
     expect(ai.chooseShot(game, 0).type).not.toBe('float');
+  });
+
+  it('puts pressure on a long run, however much time there was, but not on a few steps', () => {
+    const game = new Game({ seed: 1 });
+    const ai = new AIController(1, { ...CONFIG.difficulty.normal, sitterChance: 0 }, createRng(1));
+    const errorAfter = (distance) => ai.chooseShot(game, 0, null, runEffort(distance, CONFIG)).aim.errorSd;
+    expect(errorAfter(1)).toBe(CONFIG.difficulty.normal.aimError);
+    expect(errorAfter(5)).toBeGreaterThan(errorAfter(2.5));
+    expect(errorAfter(2.5)).toBeGreaterThan(errorAfter(1));
+  });
+
+  it('leaves the AI further from the middle after a wide ball than one with full recovery', () => {
+    const [slowed, unslowed] = [0.8, 0].map((recoverySlow) => {
+      const game = new Game({ seed: 1 });
+      game.startMatch();
+      game.setController(1, new AIController(1, { ...CONFIG.difficulty.normal, sitterChance: 0, recoverySlow }, createRng(1)));
+      Object.assign(game.players[1], { x: -1, z: -13 });
+      Object.assign(game.ball, { x: 0, y: 1, z: 12 });
+      launchTo(game, 0, { x: 3.6, z: -9 });
+      expect(stepUntil(game, () => game.rally.lastHitter === 1)).toBe(true);
+      for (let i = 0; i < 90; i++) game.step();
+      return game.players[1].x;
+    });
+    expect(slowed).toBeGreaterThan(unslowed + 0.5);
   });
 
   it('is overwhelmed only by a ball that is both fast and wide', () => {

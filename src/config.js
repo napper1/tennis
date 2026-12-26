@@ -144,6 +144,10 @@ export const CONFIG = {
   // Stretch comes from the spare time (s) its plan left to reach the ball; pace from the ball's speed (m/s) at contact.
   pressure: { comfortSlack: 0.35, slackRange: 0.6, paceFrom: 13, paceTo: 20, sitterFrom: 0.4, sitterError: 0.5 },
 
+  // Moving the AI around pays off: over a sideways run of runFrom to runTo (m) the pressure on its shot grows to 1,
+  // and it gets back to the middle ever slower (by up to its recoverySlow), leaving the other side open for the next shot.
+  effort: { runFrom: 1.5, runTo: 4 },
+
   // A ball both fast and wide enough to push stretch + pace past 1 overwhelms the AI and can force an error.
   // whiff, net, wide and long are relative odds; the rest is how far each error strays (m, longLift in m/s).
   forcedError: { whiff: 0.45, net: 0.25, wide: 0.15, long: 0.15, whiffDelay: 0.25, netCrossHeight: 0.5, longLift: 4, wideDrift: 5 },
@@ -157,11 +161,12 @@ export const CONFIG = {
 
   // AI tuning. `speed` scales player.maxSpeed; aimError is target scatter (m, sd) when comfortable,
   // growing by pressureError at full pressure; sitterChance is how often full pressure gives a floater instead;
-  // forcedError is how often a fully overwhelming ball draws an error.
+  // forcedError is how often a fully overwhelming ball draws an error;
+  // recoverySlow is the share of speed it loses getting back after a long run (see `effort`).
   difficulty: {
-    easy: { reaction: 0.34, speed: 0.78, aimError: 0.7, pressureError: 1.9, sitterChance: 0.6, forcedError: 1, timingSd: 0.075, variety: 0.2, openCourt: 0.15, serveError: 0.9 },
-    normal: { reaction: 0.22, speed: 0.9, aimError: 0.45, pressureError: 2.0, sitterChance: 0.45, forcedError: 0.95, timingSd: 0.05, variety: 0.45, openCourt: 0.4, serveError: 0.75 },
-    hard: { reaction: 0.13, speed: 1.0, aimError: 0.35, pressureError: 1.8, sitterChance: 0.35, forcedError: 0.85, timingSd: 0.03, variety: 0.75, openCourt: 0.7, serveError: 0.45 },
+    easy: { reaction: 0.34, speed: 0.78, aimError: 0.7, pressureError: 1.9, sitterChance: 0.6, forcedError: 1, timingSd: 0.075, variety: 0.2, openCourt: 0.15, serveError: 0.9, recoverySlow: 0.8 },
+    normal: { reaction: 0.22, speed: 0.9, aimError: 0.45, pressureError: 2.0, sitterChance: 0.45, forcedError: 0.95, timingSd: 0.05, variety: 0.45, openCourt: 0.4, serveError: 0.75, recoverySlow: 0.8 },
+    hard: { reaction: 0.13, speed: 1.0, aimError: 0.35, pressureError: 1.8, sitterChance: 0.35, forcedError: 0.85, timingSd: 0.03, variety: 0.75, openCourt: 0.7, serveError: 0.45, recoverySlow: 0.6 },
   },
   // On-court aids for reading the AI's shots. contactHeight is the comfortable hitting height (m).
   assist: {
@@ -175,7 +180,7 @@ export const CONFIG = {
   ladder: [
     {
       name: 'Pip', blurb: 'Club rookie', assist: 'easy',
-      ai: { reaction: 0.34, speed: 0.78, aimError: 0.7, pressureError: 1.9, sitterChance: 0.6, forcedError: 1, timingSd: 0.075, variety: 0.2, openCourt: 0.15, serveError: 0.9 },
+      ai: { reaction: 0.34, speed: 0.78, aimError: 0.7, pressureError: 1.9, sitterChance: 0.6, forcedError: 1, timingSd: 0.075, variety: 0.2, openCourt: 0.15, serveError: 0.9, recoverySlow: 0.8 },
       look: {
         skin: '#f0c29b', hair: 'short', hairColor: '#c9772e', cheek: null, accessory: 'cap', accessoryColor: '#3fae6a', accessoryStripe: '#ffffff',
         top: '#3fae6a', topKind: 'polo', collar: '#ffffff', sideStripe: null, sleeveLength: 22, band: null,
@@ -185,7 +190,7 @@ export const CONFIG = {
     },
     {
       name: 'Dash', blurb: 'Chases everything', assist: 'normal',
-      ai: { reaction: 0.26, speed: 0.98, aimError: 0.6, pressureError: 1.9, sitterChance: 0.4, forcedError: 0.9, timingSd: 0.06, variety: 0.3, openCourt: 0.2, serveError: 0.85 },
+      ai: { reaction: 0.26, speed: 0.98, aimError: 0.6, pressureError: 1.9, sitterChance: 0.4, forcedError: 0.9, timingSd: 0.06, variety: 0.3, openCourt: 0.2, serveError: 0.85, recoverySlow: 0.4 },
       look: {
         skin: '#c98f62', hair: 'short', hairColor: '#1d1620', cheek: null, accessoryColor: '#ffffff', accessoryStripe: '#27b3a7',
         top: '#27b3a7', band: '#ffffff',
@@ -195,7 +200,7 @@ export const CONFIG = {
     },
     {
       name: 'Ace', blurb: 'Big server', assist: 'normal',
-      ai: { reaction: 0.22, speed: 0.9, aimError: 0.45, pressureError: 2.0, sitterChance: 0.45, forcedError: 0.95, timingSd: 0.04, variety: 0.5, openCourt: 0.45, serveError: 0.4 },
+      ai: { reaction: 0.22, speed: 0.9, aimError: 0.45, pressureError: 2.0, sitterChance: 0.45, forcedError: 0.95, timingSd: 0.04, variety: 0.5, openCourt: 0.45, serveError: 0.4, recoverySlow: 0.8 },
       look: {
         skin: '#f0c29b', hair: 'short', hairColor: '#e8c35a', accessory: 'visor', accessoryColor: '#ffffff',
         top: '#e2503e', topKind: 'polo', collar: '#ffffff', sideStripe: null, sleeveLength: 22, band: '#ffffff',
@@ -205,7 +210,7 @@ export const CONFIG = {
     },
     {
       name: 'Volt', blurb: 'Hits the corners', assist: 'normal',
-      ai: { reaction: 0.13, speed: 1.0, aimError: 0.35, pressureError: 1.8, sitterChance: 0.35, forcedError: 0.85, timingSd: 0.03, variety: 0.75, openCourt: 0.7, serveError: 0.45 },
+      ai: { reaction: 0.13, speed: 1.0, aimError: 0.35, pressureError: 1.8, sitterChance: 0.35, forcedError: 0.85, timingSd: 0.03, variety: 0.75, openCourt: 0.7, serveError: 0.45, recoverySlow: 0.6 },
       look: {
         skin: '#b07a57', hair: 'short', hairColor: '#1d1620', cheek: null, accessoryColor: '#1f1f2a', accessoryStripe: '#f5d349',
         top: '#f5d349', sideStripe: '#1f1f2a', band: '#1f1f2a',
@@ -215,7 +220,7 @@ export const CONFIG = {
     },
     {
       name: 'Bolt', blurb: 'Tour champion', assist: 'hard',
-      ai: { reaction: 0.11, speed: 1.06, aimError: 0.3, pressureError: 1.6, sitterChance: 0.28, forcedError: 0.8, timingSd: 0.025, variety: 0.8, openCourt: 0.8, serveError: 0.4 },
+      ai: { reaction: 0.11, speed: 1.06, aimError: 0.3, pressureError: 1.6, sitterChance: 0.28, forcedError: 0.8, timingSd: 0.025, variety: 0.8, openCourt: 0.8, serveError: 0.4, recoverySlow: 0.5 },
     },
   ],
   // Gear tiers, unlocked at `level`. Numbers other than `level` are multipliers on the stat they name (see applyGear);
@@ -244,5 +249,5 @@ export const CONFIG = {
     xp: { win: 50, loss: 15, rungBonus: 15, point: 3, perfect: 2, ace: 8 },
   },
   // Scripted "competent" human stand-in used by tests and the simulation.
-  competent: { reaction: 0.2, speed: 1.0, aimError: 1.2, pressureError: 0, sitterChance: 0, forcedError: 0, timingSd: 0.05, variety: 0.4, openCourt: 0.4, serveError: 0.75 },
+  competent: { reaction: 0.2, speed: 1.0, aimError: 1.2, pressureError: 0, sitterChance: 0, forcedError: 0, timingSd: 0.05, variety: 0.4, openCourt: 0.4, serveError: 0.75, recoverySlow: 0 },
 };
