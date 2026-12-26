@@ -383,7 +383,7 @@ describe('attack loop', () => {
 
 describe('painting the line', () => {
   // The human strikes a ball alongside them from the baseline, against an opponent at opponentX.
-  function strike({ seed = 1, difficulty = 'hard', opponentX = 0, moveX = 1, power = 1, tca = 0 } = {}) {
+  function strike({ seed = 1, difficulty = 'hard', opponentX = -1.5, moveX = 1, power = 1, tca = 0 } = {}) {
     const game = new Game({ seed, difficulty });
     game.startMatch();
     Object.assign(game.players[0], { x: 0, z: 12 });
@@ -399,7 +399,7 @@ describe('painting the line', () => {
   it.each([-1, 1])('lands on the line and beats even the hard AI, aiming %i', (moveX) => {
     let winners = 0;
     for (let seed = 1; seed <= 60; seed++) {
-      const game = strike({ seed, moveX });
+      const game = strike({ seed, moveX, opponentX: -1.5 * moveX });
       expect(game.rally.shotType).toBe('paint');
       expect(Math.abs(predictLanding(game.ball, CONFIG).x - moveX * CONFIG.court.halfWidthSingles)).toBeLessThan(0.2);
       stepUntil(game, () => game.phase !== 'rally' || game.rally.lastHitter === 1);
@@ -412,6 +412,7 @@ describe('painting the line', () => {
     ['without charge', { power: 0.3 }],
     ['without full aim', { moveX: 0.4 }],
     ['at a covered side', { opponentX: 2.5 }],
+    ['against a centred opponent', { opponentX: 0 }],
     ['when mistimed', { tca: 0.15 }],
   ])('is an ordinary shot %s', (_, options) => {
     expect(strike(options).rally.shotType).toBe('flat');

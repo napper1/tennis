@@ -44,7 +44,7 @@ The build is a PWA: a service worker caches every file, so once installed it run
 
 Bolt places comfortable balls well but struggles under pressure: when it has to run hard to reach the ball, or the ball is coming fast (a charged shot, a smash), its shot scatters and is likely to go out. Under heavy pressure it may instead float back a weak, high ball that lands short. A ball that is both fast and wide, such as an angled smash, can beat it outright: it swings late and misses, or hits the net, wide or long. A smash straight at it is much easier to get back. A floater is called ("Floater!") and gets a pink landing ring and a pink spot showing where it will be at smash height, on every difficulty. Move in and swing at it above head height from inside the court to smash it: a fast, accurate overhead with slow motion, camera shake and a cheer if it wins the point.
 
-**Painting the line** is the best shot in the game: a power shot, aimed fully at the side Bolt has left open and released with perfect timing, lands on the sideline and almost never comes back. The aim marker jumps to the sideline and turns gold when it is on. Mistime it and it is an ordinary power shot.
+**Painting the line** is the best shot in the game: a power shot, aimed fully at the side Bolt has left open and released with perfect timing, lands on the sideline and almost never comes back. Bolt covers both lines from the centre, so pull them to one side first. The aim marker jumps to the sideline and turns gold when it is on. Mistime it and it is an ordinary power shot.
 
 ## Test
 
