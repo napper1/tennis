@@ -136,8 +136,9 @@ export const CONFIG = {
   smash: { minHeight: 1.9, maxDepth: 10.5, slowmoDuration: 0.3, shake: 0.25 },
 
   // A perfectly timed flat or topspin shot with at least minPower charge and minAim stick paints the line,
-  // if the opponent is openCourt (m) or more from that sideline. It wrong-foots the AI for freeze (s), and it rarely gets one back.
-  paint: { minPower: 0.6, minAim: 0.7, openCourt: 3, freeze: 0.15, returnChance: 0.04, slowmoDuration: 0.35 },
+  // if the opponent is openCourt (m) or more from that sideline: a little more than from the centre, so they must be
+  // pulled the other way first. It wrong-foots the AI for freeze (s), and it rarely gets one back.
+  paint: { minPower: 0.6, minAim: 0.7, openCourt: 4.3, freeze: 0.15, returnChance: 0.04, slowmoDuration: 0.35 },
 
   // How hard a shot is for the AI to return, 0 (comfortable) to 1 (stretched or overpowered).
   // Stretch comes from the spare time (s) its plan left to reach the ball; pace from the ball's speed (m/s) at contact.
